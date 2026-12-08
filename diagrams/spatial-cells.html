@@ -48,6 +48,8 @@ button{
 button:hover{ background:var(--color-background-secondary); }
 button:active{ transform:scale(0.98); }
 input[type=range]{ accent-color:#7a7a72; height:20px; }
+h2.sec{ font-size:18px; font-weight:500; margin:2.2rem 0 4px; padding-top:1.4rem; border-top:0.5px solid var(--color-border-tertiary); }
+button[aria-pressed="true"]{ border-width:1px; }
 footer{ margin-top:2rem; font-size:12px; color:var(--color-text-tertiary); border-top:0.5px solid var(--color-border-tertiary); padding-top:1rem; }
 </style>
 </head>
@@ -81,6 +83,35 @@ footer{ margin-top:2rem; font-size:12px; color:var(--color-text-tertiary); borde
   </div>
 
 </div>
+
+<h2 class="sec">Recording each cell: firing maps</h2>
+<p class="sub" style="margin-bottom:1rem;">A cell's type is read from a recording, not from one lap. The rat forages for 10 minutes in a 1 m room while an electrode records one cell. Each spike is marked with a dot where the rat was when the cell fired. Pick a cell to see it in the large room.</p>
+
+<div style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
+  <div style="flex:0 0 340px; width:340px;">
+    <div id="recinfo" style="font-size:13px; font-weight:500; margin-bottom:8px; min-height:54px; line-height:1.4; max-width:340px;"></div>
+    <canvas id="rec" width="680" height="680" style="width:340px; height:340px; border-radius:var(--border-radius-md); border:0.5px solid var(--color-border-secondary);" role="img" aria-label="Top view of the room. A gray line traces the rat's path and colored dots mark where the selected cell fired."></canvas>
+    <div style="display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap;">
+      <button id="recplay">Pause</button>
+      <button id="recrestart">Start over</button>
+      <label style="font-size:12px; color:var(--color-text-secondary);">Speed
+        <select id="recspeed" style="font:inherit; font-size:12px; background:transparent; color:var(--color-text-primary); border:0.5px solid var(--color-border-secondary); border-radius:6px; padding:4px 6px;">
+          <option value="10">10×</option><option value="30" selected>30×</option><option value="90">90×</option>
+        </select>
+      </label>
+    </div>
+    <div id="rectime" style="font-size:12px; color:var(--color-text-secondary); font-variant-numeric:tabular-nums; margin-top:8px;"></div>
+  </div>
+  <div style="flex:1 1 300px; min-width:280px;">
+    <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
+      <span style="font-size:11px; color:var(--color-text-secondary);">Small maps show</span>
+      <button id="modeDots" aria-pressed="true" style="font-size:11px; padding:4px 9px;">Spike dots</button>
+      <button id="modeRate" aria-pressed="false" style="font-size:11px; padding:4px 9px;">Firing rate</button>
+    </div>
+    <div id="rectiles"></div>
+  </div>
+</div>
+<p class="sub" style="margin-top:1rem; font-size:12.5px;">Reading the maps: with Spike dots, each dot is one spike, placed where the rat was when the cell fired, over the gray path. With Firing rate, spikes are divided by the time spent in each part of the room; brighter means a higher rate, black means the rat has not been there yet, and the number is the peak rate. In that view head-direction cells are plotted by the direction the rat faces, because their dots fall at every place in the room. Spikes are simulated from each cell's field with random (Poisson) timing.</p>
 
 <footer>
 Schematic model based on Neil Burgess, "Neural mechanisms of spatial cognition." Firing fields are illustrative, not recorded data.
@@ -521,6 +552,189 @@ Schematic model based on Neil Burgess, "Neural mechanisms of spatial cognition."
     if(pinned!==null){ v = pinned + (v - Math.floor(v)); }
     tot=v;
   };
+
+
+  /* ===================== Recording session: firing maps ===================== */
+  (function(){
+    var rc=document.getElementById('rec'), rx=rc.getContext('2d'); rx.scale(2,2);
+    var A=340, ap=14, ai=A-2*ap;
+    function RX(x){return ap+x*ai;} function RY(y){return ap+y*ai;}
+    var NB=24, ND=36, DT=0.02, SESSION=600, BG=0.3;
+    var cells=[
+      {id:'place', name:'Place cell', group:0, c:col.place, peak:12, key:'place',
+        cap:'<b>Place cell</b> (hippocampus). The spikes pile up in one part of the room. That area is its place field.'},
+      {id:'grid', name:'Grid cell', group:0, c:col.grid, peak:12, key:'grid',
+        cap:'<b>Grid cell</b> (medial entorhinal cortex). One cell, many fields, repeating on a triangular grid about 30 cm apart across the whole room.'},
+      {id:'ovc', name:'Object vector', group:0, c:col.ovc, peak:22, key:'ovc',
+        cap:'<b>Object vector cell</b> (medial entorhinal cortex). One field at a fixed distance and direction from the key, here up and to the right of it.'},
+      {id:'bS', name:'Wall to south', group:1, c:col.bvc, peak:10, key:'bS',
+        cap:'<b>Boundary vector cell</b> (subiculum). Fires when a wall lies about 15 cm to the south. The inner wall counts too, so the cell has a second band above it.'},
+      {id:'bN', name:'Wall to north', group:1, c:col.bvc, peak:10, key:'bN',
+        cap:'<b>Boundary vector cell</b> (subiculum). Fires when a wall lies about 15 cm to the north: one band below the top wall and one below the inner wall.'},
+      {id:'bE', name:'Wall to east', group:1, c:col.bvc, peak:10, key:'bE',
+        cap:'<b>Boundary vector cell</b> (subiculum). Fires when a wall lies about 15 cm to the east.'},
+      {id:'bW', name:'Wall to west', group:1, c:col.bvc, peak:10, key:'bW',
+        cap:'<b>Boundary vector cell</b> (subiculum). Fires when a wall lies about 15 cm to the west.'},
+      {id:'hdn', name:'North', group:2, c:col.hd, peak:35, key:'hdn', polar:true,
+        cap:'<b>Head-direction cell</b> (postsubiculum). Spikes all over the room, wherever the rat happened to be facing north. It codes direction, not place.'},
+      {id:'hde', name:'East', group:2, c:col.hd, peak:35, key:'hde', polar:true,
+        cap:'<b>Head-direction cell</b> (postsubiculum). Fires at any place in the room when the rat faces east.'},
+      {id:'hds', name:'South', group:2, c:col.hd, peak:35, key:'hds', polar:true,
+        cap:'<b>Head-direction cell</b> (postsubiculum). Fires at any place in the room when the rat faces south.'},
+      {id:'hdw', name:'West', group:2, c:col.hd, peak:35, key:'hdw', polar:true,
+        cap:'<b>Head-direction cell</b> (postsubiculum). Fires at any place in the room when the rat faces west.'}
+    ];
+    var groups=['Position in the room','Distance to a wall <span style="color:var(--color-text-tertiary);">(boundary vector cells)</span>','Direction the head points <span style="color:var(--color-text-tertiary);">(head-direction cells)</span>'];
+    var host=document.getElementById('rectiles');
+    groups.forEach(function(g,gi){
+      var box=document.createElement('div');
+      box.style.cssText='border:0.5px solid var(--color-border-tertiary); border-radius:var(--border-radius-md); padding:9px 10px; margin-bottom:8px;';
+      box.innerHTML='<div style="font-size:11px;color:var(--color-text-secondary);margin-bottom:7px;">'+g+'</div><div class="rt" style="display:flex; flex-wrap:wrap; gap:8px;"></div>';
+      host.appendChild(box);
+      cells.filter(function(c){return c.group===gi;}).forEach(function(c){
+        var b=document.createElement('button'); b.type='button'; b.id='tile-'+c.id; b.setAttribute('aria-pressed','false');
+        b.style.cssText='padding:5px; display:flex; flex-direction:column; align-items:center; gap:3px; width:88px;';
+        b.innerHTML='<canvas width="156" height="156" style="width:78px;height:78px;border-radius:4px;background:#0c0c0b;"></canvas>'
+          +'<span style="font-size:11px;font-weight:500;line-height:1.2;">'+c.name+'</span>'
+          +'<span class="pk" style="font-size:10px;color:var(--color-text-tertiary);font-variant-numeric:tabular-nums;">0 Hz</span>';
+        b.onclick=function(){ select(c.id); };
+        box.querySelector('.rt').appendChild(b);
+        c.tile=b.querySelector('canvas'); c.tx=c.tile.getContext('2d'); c.tx.scale(2,2); c.pk=b.querySelector('.pk'); c.btn=b;
+      });
+    });
+
+    var pathLayer=document.createElement('canvas'); pathLayer.width=pathLayer.height=680; var px=pathLayer.getContext('2d'); px.scale(2,2);
+    cells.forEach(function(c){ c.layer=document.createElement('canvas'); c.layer.width=c.layer.height=680; c.lx=c.layer.getContext('2d'); c.lx.scale(2,2); });
+    var smallPath=document.createElement('canvas'); smallPath.width=smallPath.height=156; var spx=smallPath.getContext('2d'); spx.scale(2,2); spx.strokeStyle='rgba(255,255,255,0.16)'; spx.lineWidth=0.35;
+    cells.forEach(function(c){ c.small=document.createElement('canvas'); c.small.width=c.small.height=156; c.sx=c.small.getContext('2d'); c.sx.scale(2,2); c.sx.fillStyle=c.c; });
+    var mode='dots';
+    function setMode(m){ mode=m; document.getElementById('modeDots').setAttribute('aria-pressed',m==='dots'); document.getElementById('modeRate').setAttribute('aria-pressed',m==='rate');
+      ['modeDots','modeRate'].forEach(function(id){ var b=document.getElementById(id), on=b.getAttribute('aria-pressed')==='true'; b.style.background=on?'var(--color-background-secondary)':'transparent'; b.style.opacity=on?'1':'0.65'; });
+      cells.forEach(drawTile); }
+    document.getElementById('modeDots').onclick=function(){ setMode('dots'); };
+    document.getElementById('modeRate').onclick=function(){ setMode('rate'); };
+    var occ, occD, T, pos, th, sel='place', playing2=true, done=false;
+    var reducedMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function resetRec(){
+      occ=new Float32Array(NB*NB); occD=new Float32Array(ND); T=0; done=false;
+      pos={x:0.85,y:0.15}; th=Math.PI*0.75;
+      px.clearRect(0,0,A,A); spx.clearRect(0,0,78,78);
+      cells.forEach(function(c){ c.sp=new Float32Array(NB*NB); c.spD=new Float32Array(ND); c.n=0; c.lx.clearRect(0,0,A,A); c.sx.clearRect(0,0,78,78); });
+    }
+    function gaussR(){ return Math.sqrt(-2*Math.log(Math.random()+1e-12))*Math.cos(6.2832*Math.random()); }
+    function blocked(x0,y0,x1,y1){
+      if(x1<0.03||x1>0.97||y1<0.03||y1>0.97) return true;
+      var m=0.03;
+      if(x1>WX0-m && x1<WX1+m && Math.abs(y1-WALLY)<m) return true;
+      if((y0-WALLY)*(y1-WALLY)<0){ var xc=x0+(x1-x0)*(WALLY-y0)/(y1-y0); if(xc>WX0-m && xc<WX1+m) return true; }
+      return false;
+    }
+    function step(){
+      th += gaussR()*0.22;
+      var v=0.25*DT, nx=pos.x+Math.cos(th)*v, ny=pos.y+Math.sin(th)*v, tries=0;
+      while(blocked(pos.x,pos.y,nx,ny) && tries<8){ th += (Math.random()<0.5?-1:1)*(0.6+Math.random()*1.2); nx=pos.x+Math.cos(th)*v; ny=pos.y+Math.sin(th)*v; tries++; }
+      if(tries<8){
+        px.strokeStyle='rgba(255,255,255,0.22)'; px.lineWidth=0.6; px.beginPath(); px.moveTo(RX(pos.x),RY(pos.y)); px.lineTo(RX(nx),RY(ny)); px.stroke();
+        spx.beginPath(); spx.moveTo(pos.x*78,pos.y*78); spx.lineTo(nx*78,ny*78); spx.stroke();
+        pos.x=nx; pos.y=ny;
+      }
+      var hd=Math.atan2(Math.sin(th),Math.cos(th));
+      var bi=Math.min(NB-1,Math.floor(pos.y*NB))*NB+Math.min(NB-1,Math.floor(pos.x*NB));
+      var di=Math.floor(((hd+Math.PI)/(2*Math.PI))*ND)%ND;
+      occ[bi]+=DT; occD[di]+=DT;
+      var F=firing({rloc:pos, hd:hd, phase:'explore', moving:true});
+      for(var k=0;k<cells.length;k++){ var c=cells[k];
+        if(Math.random() < (BG + c.peak*F[c.key])*DT){
+          c.sp[bi]++; c.spD[di]++; c.n++;
+          c.lx.fillStyle=c.c; c.lx.globalAlpha=0.85; c.lx.beginPath(); c.lx.arc(RX(pos.x),RY(pos.y),1.5,0,7); c.lx.fill();
+          c.sx.beginPath(); c.sx.arc(pos.x*78,pos.y*78,0.75,0,7); c.sx.fill();
+        }
+      }
+      T+=DT;
+    }
+    function smooth(a){ var o=new Float32Array(NB*NB), w=[1,2,1];
+      for(var y=0;y<NB;y++)for(var x=0;x<NB;x++){ var s=0;
+        for(var j=-1;j<=1;j++)for(var i=-1;i<=1;i++){ var yy=y+j,xx=x+i; if(yy<0||yy>=NB||xx<0||xx>=NB)continue; s+=a[yy*NB+xx]*w[j+1]*w[i+1]; }
+        o[y*NB+x]=s; }
+      return o; }
+    function drawTile(c){
+      var g=c.tx, Wt=78; g.clearRect(0,0,Wt,Wt);
+      if(mode==='dots'){
+        g.drawImage(smallPath,0,0,Wt,Wt); g.drawImage(c.small,0,0,Wt,Wt);
+        g.strokeStyle='rgba(255,255,255,0.6)'; g.lineWidth=1.4; g.beginPath(); g.moveTo(WX0*Wt,WALLY*Wt); g.lineTo(WX1*Wt,WALLY*Wt); g.stroke();
+        if(c.id==='ovc'||c.id==='place'){ g.strokeStyle='rgba(255,255,255,0.85)'; g.lineWidth=1; g.beginPath(); g.arc(keys.x*Wt,keys.y*Wt,2.2,0,7); g.stroke(); }
+        c.pk.textContent=c.n+' spikes';
+        return;
+      }
+      if(c.polar){
+        var cx=Wt/2, cy=Wt/2, R=30, mx=0, r=[];
+        for(var i=0;i<ND;i++){ var o=occD[(i+ND-1)%ND]+occD[i]+occD[(i+1)%ND], s=c.spD[(i+ND-1)%ND]+c.spD[i]+c.spD[(i+1)%ND]; r[i]= o>0.5? s/o : 0; if(r[i]>mx)mx=r[i]; }
+        g.strokeStyle='rgba(255,255,255,0.18)'; g.lineWidth=0.8; g.beginPath(); g.arc(cx,cy,R,0,7); g.stroke();
+        g.beginPath(); g.moveTo(cx-R,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy+R); g.stroke();
+        g.fillStyle='rgba(255,255,255,0.45)'; g.font='8px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+        g.fillText('N',cx,cy-R-5); g.fillText('S',cx,cy+R+5.5); g.fillText('E',cx+R+5,cy); g.fillText('W',cx-R-5.5,cy);
+        if(mx>0){ g.beginPath();
+          for(var k=0;k<=ND;k++){ var ii=k%ND, ang=-Math.PI+(ii+0.5)/ND*2*Math.PI, rr=R*r[ii]/Math.max(mx,2);
+            var x=cx+Math.cos(ang)*rr, y=cy+Math.sin(ang)*rr; k?g.lineTo(x,y):g.moveTo(x,y); }
+          g.closePath(); g.fillStyle=hex2rgba(c.c,0.45); g.fill(); g.strokeStyle=c.c; g.lineWidth=1.4; g.stroke(); }
+        c.pk.textContent='peak '+Math.round(mx)+' Hz';
+        return;
+      }
+      var so=smooth(occ), ss=smooth(c.sp), mxr=0, rate=new Float32Array(NB*NB);
+      for(var b=0;b<NB*NB;b++){ rate[b]= so[b]>0.6? ss[b]/so[b] : -1; if(rate[b]>mxr)mxr=rate[b]; }
+      var cs=Wt/NB, den=Math.max(mxr,2), n=parseInt(c.c.slice(1),16), cr=n>>16&255, cg=n>>8&255, cb=n&255;
+      for(var yy=0;yy<NB;yy++)for(var xx=0;xx<NB;xx++){ var v=rate[yy*NB+xx]; if(v<0) continue;
+        var t=Math.pow(Math.min(1,v/den),0.8), hi=Math.max(0,(t-0.75)/0.25);
+        var R2=Math.round(34+(cr-34)*t+(255-cr)*hi*0.55), G2=Math.round(34+(cg-34)*t+(255-cg)*hi*0.55), B2=Math.round(38+(cb-38)*t+(255-cb)*hi*0.55);
+        g.fillStyle='rgb('+R2+','+G2+','+B2+')'; g.fillRect(xx*cs,yy*cs,cs+0.4,cs+0.4); }
+      g.strokeStyle='rgba(255,255,255,0.55)'; g.lineWidth=1.4; g.beginPath(); g.moveTo(WX0*Wt,WALLY*Wt); g.lineTo(WX1*Wt,WALLY*Wt); g.stroke();
+      if(c.id==='ovc'||c.id==='place'){ g.strokeStyle='rgba(255,255,255,0.8)'; g.lineWidth=1; g.beginPath(); g.arc(keys.x*Wt,keys.y*Wt,2.2,0,7); g.stroke(); }
+      c.pk.textContent='peak '+Math.round(mxr)+' Hz';
+    }
+    function fmt(s){ var m=Math.floor(s/60), r=Math.floor(s%60); return m+':'+(r<10?'0':'')+r; }
+    function select(id){ sel=id; cells.forEach(function(c){ var on=c.id===id; c.btn.setAttribute('aria-pressed',on); c.btn.style.borderColor= on? c.c : 'var(--color-border-tertiary)'; c.btn.style.background= on? hex2rgba(c.c,0.14) : 'transparent'; });
+      document.getElementById('recinfo').innerHTML=cells.find(function(c){return c.id===id;}).cap; }
+    function drawArena(){
+      var c=cells.find(function(k){return k.id===sel;});
+      rx.clearRect(0,0,A,A);
+      rx.fillStyle='rgba(255,255,255,0.03)'; rx.fillRect(ap,ap,ai,ai);
+      rx.drawImage(pathLayer,0,0,A,A); rx.drawImage(c.layer,0,0,A,A);
+      rx.strokeStyle='rgba(255,255,255,0.35)'; rx.lineWidth=1; rx.strokeRect(ap,ap,ai,ai);
+      rx.fillStyle=cueC; rx.fillRect(RX(0.40),ap-3.5,RX(0.60)-RX(0.40),7);
+      rx.strokeStyle=wallC; rx.lineWidth=5; rx.lineCap='round'; rx.beginPath(); rx.moveTo(RX(WX0),RY(WALLY)); rx.lineTo(RX(WX1),RY(WALLY)); rx.stroke();
+      /* key */
+      rx.save(); rx.translate(RX(keys.x),RY(keys.y)); rx.rotate(-0.55); rx.strokeStyle=col.ovc; rx.fillStyle=col.ovc; rx.lineWidth=2.2; rx.lineCap='round';
+      rx.beginPath(); rx.arc(-7,0,4,0,7); rx.stroke(); rx.beginPath(); rx.moveTo(-3,0); rx.lineTo(10,0); rx.moveTo(6,0); rx.lineTo(6,4); rx.moveTo(10,0); rx.lineTo(10,3); rx.stroke(); rx.restore();
+      /* rat */
+      if(!done){ rx.save(); rx.translate(RX(pos.x),RY(pos.y)); rx.rotate(th); rx.fillStyle=ratC; rx.strokeStyle=ratC; rx.lineWidth=1.4;
+        rx.beginPath(); rx.moveTo(-8,0); rx.quadraticCurveTo(-15,-4,-19,1); rx.stroke();
+        rx.beginPath(); rx.ellipse(0,0,8.5,5.4,0,0,7); rx.fill(); rx.beginPath(); rx.arc(8,0,4.1,0,7); rx.fill(); rx.restore(); }
+      /* scale bar */
+      rx.strokeStyle='rgba(255,255,255,0.5)'; rx.lineWidth=1.5; rx.beginPath(); rx.moveTo(RX(0.04),RY(1)+8); rx.lineTo(RX(0.24),RY(1)+8); rx.stroke();
+      rx.fillStyle='rgba(255,255,255,0.6)'; rx.font='10px sans-serif'; rx.textAlign='left'; rx.fillText('20 cm',RX(0.26),RY(1)+11.5);
+      document.getElementById('rectime').textContent='recording '+fmt(Math.min(T,SESSION))+' of 10:00 · '+c.n+' spikes';
+    }
+    var lastR=null, acc=0, tileT=0;
+    function frameR(ts){
+      if(lastR==null) lastR=ts; var dt=Math.min(50,ts-lastR)/1000; lastR=ts;
+      if(playing2 && !done){
+        acc += dt*parseFloat(document.getElementById('recspeed').value);
+        var n=Math.min(600,Math.floor(acc/DT)); acc-=n*DT;
+        for(var i=0;i<n && T<SESSION;i++) step();
+        if(T>=SESSION){ done=true; document.getElementById('recplay').textContent='Finished'; tileT=0; }
+      }
+      tileT-=dt; if(tileT<=0){ cells.forEach(drawTile); tileT=0.25; }
+      drawArena();
+      requestAnimationFrame(frameR);
+    }
+    document.getElementById('recplay').onclick=function(){ if(done) return; playing2=!playing2; this.textContent=playing2?'Pause':'Play'; };
+    document.getElementById('recrestart').onclick=function(){ resetRec(); playing2=true; document.getElementById('recplay').textContent='Pause'; };
+    resetRec(); select('place'); setMode('dots');
+    if(reducedMotion){ while(T<SESSION) step(); done=true; document.getElementById('recplay').textContent='Finished'; }
+    window.__rec={cells:cells, get T(){return T;}, select:select, runAll:function(){ while(T<SESSION) step(); }};
+    requestAnimationFrame(frameR);
+  })();
 
   requestAnimationFrame(loopFrame);
 })();
