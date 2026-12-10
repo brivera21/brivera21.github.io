@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Long-Term Potentiation</title>
+<style>
+  :root{
+    --bg:#0b1120; --panel:#111a2e; --panel2:#0e1626; --stroke:#243149;
+    --ink:#e8eef8; --muted:#94a3b8; --faint:#5b6b86;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 20px 40px;}
+  a{color:#7dd3fc;}
+  .top{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;}
+  .top a{color:var(--muted);text-decoration:none;}
+  header h1{font-size:25px;margin:0 0 5px;font-weight:650;letter-spacing:.2px;}
+  header p{margin:0 0 4px;color:var(--muted);font-size:14.5px;max-width:940px;line-height:1.55;}
+  .controls{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:9px 10px;align-items:center;
+    background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--stroke);
+    border-radius:12px;padding:11px 13px;}
+  .controls .grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .controls .lab{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin-right:2px;}
+  .controls .sep{width:1px;align-self:stretch;background:var(--stroke);margin:0 4px;}
+  button,select{font:inherit;color:var(--ink);background:#1b2740;border:1px solid var(--stroke);
+    border-radius:9px;padding:8px 13px;cursor:pointer;font-size:14px;}
+  button:hover{background:#243350;border-color:#375073;}
+  button.primary{background:#1f6feb;border-color:#1f6feb;color:#fff;font-weight:600;}
+  button.primary:hover{background:#3b82f6;}
+  button[aria-pressed="true"]{border-color:#facc15;color:#facc15;background:#2a2610;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  .dial{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;}
+  .dial input{width:110px;accent-color:#60a5fa;cursor:pointer;}
+  .stage{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--stroke);
+    border-radius:14px;margin-top:12px;padding:6px;overflow:hidden;}
+  .scroller{overflow-x:auto;overflow-y:hidden;}
+  canvas#cv{display:block;width:100%;min-width:940px;height:auto;}
+  .now{margin-top:10px;font-size:16px;line-height:1.5;min-height:48px;padding:10px 14px;border-radius:10px;
+    background:#0e1626;border:1px solid var(--stroke);}
+  .now b{color:#fff;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .chip{font-size:13.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--stroke);background:#0e1626;color:var(--muted);}
+  .chip b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;}
+  section.prose{max-width:820px;margin-top:8px;}
+  section.prose h2{font-size:19px;font-weight:650;margin:26px 0 6px;}
+  section.prose p, section.prose li{color:#cbd5e1;font-size:15px;line-height:1.6;}
+  section.prose ol, section.prose ul{margin:0 0 10px 22px;padding:0;}
+  section.prose li{margin-bottom:6px;}
+  .refs p{font-size:13.5px;color:var(--muted);padding-left:1.6em;text-indent:-1.6em;overflow-wrap:anywhere;margin:0 0 7px;}
+  footer{margin-top:26px;font-size:12.5px;color:var(--faint);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">← Digital Concepts</a></div>
+  <header>
+    <h1>Long-Term Potentiation</h1>
+    <p>One synapse between a CA3 axon and a CA1 dendritic spine in the hippocampus, with the recording an experimenter would see on the right. Stimulate it and watch the receptors, the ions, and the size of the response change.</p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Stimulation and drugs">
+    <div class="grp"><span class="lab">Stimulate</span>
+      <button id="bTest">Test pulse</button>
+      <button id="bTet" class="primary">Tetanus (100 Hz, 1 s)</button>
+      <button id="bPair">Pair weak input with depolarization</button>
+      <button id="bLfs">Low frequency (1 Hz, 15 min)</button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp"><span class="lab">Drugs</span>
+      <button id="bApv" aria-pressed="false">APV (blocks NMDA receptors)</button>
+      <button id="bAni" aria-pressed="false">Anisomycin (blocks protein synthesis)</button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <select id="preset" aria-label="Run an experiment">
+        <option value="">Run an experiment…</option>
+        <option value="one">One tetanus: early LTP that fades</option>
+        <option value="three">Three tetani, 10 min apart: late LTP</option>
+        <option value="apv">One tetanus under APV</option>
+        <option value="ani">Three tetani under anisomycin</option>
+        <option value="pair">Pairing: weak input, depolarized cell</option>
+        <option value="ltd">Low frequency: long-term depression</option>
+      </select>
+      <button id="bRec" aria-pressed="true">Recording</button>
+      <label class="dial">Speed <input type="range" id="speed" min="1" max="8" step="1" value="2"></label>
+      <button id="bReset">Reset</button>
+    </div>
+  </div>
+
+  <div class="stage"><div class="scroller">
+    <canvas id="cv" width="1240" height="700" role="img" aria-label="Left: a presynaptic terminal above a dendritic spine, with glutamate, AMPA receptors, NMDA receptors plugged by magnesium, calcium, CaMKII, a store of spare AMPA receptors, and the path to the nucleus. Right: the spine membrane potential and calcium during the current stimulus, and the field EPSP slope across the experiment as a percentage of baseline."></canvas>
+  </div></div>
+  <div class="now" id="now" aria-live="polite"></div>
+  <div class="chips" id="chips"></div>
+
+  <section class="prose">
+    <h2>What the Model Shows</h2>
+    <p><b>Baseline.</b> A single action potential releases glutamate. AMPA receptors open and Na⁺ enters, giving a small EPSP. NMDA receptors also bind the glutamate, but at resting potential a Mg²⁺ ion sits in the pore, so almost no Ca²⁺ gets in (Nowak et al., 1984; Mayer et al., 1984). The dots on the lower right plot stay at 100%.</p>
+    <p><b>Induction.</b> A tetanus releases glutamate 100 times in one second. The EPSPs sum, the spine depolarizes, and the Mg²⁺ leaves the pore. The NMDA receptor now has both things it needs, glutamate and depolarization, and Ca²⁺ flows into the spine. APV, which blocks NMDA receptors, prevents LTP while leaving ordinary transmission intact (Collingridge et al., 1983). The same Ca²⁺ signal can be produced without a tetanus by pairing a weak input with depolarization of the postsynaptic cell, which is Hebb's rule at a single synapse.</p>
+    <p><b>Expression.</b> Ca²⁺ binds calmodulin and switches on CaMKII, which phosphorylates itself and stays active after the Ca²⁺ is gone (Malinow et al., 1989; Lisman et al., 2002). Existing AMPA receptors are phosphorylated and pass more current (Benke et al., 1998), spare receptors from recycling endosomes are delivered to the synapse (Shi et al., 1999), and the spine head enlarges (Matsuzaki et al., 2004). The same glutamate now produces a larger EPSP.</p>
+    <p><b>Maintenance.</b> After one tetanus the potentiation lasts one to three hours and then fades. After three tetani it lasts many hours, and that late phase needs protein kinase A and new protein synthesis (Frey et al., 1988; Huang &amp; Kandel, 1994). In the model, signals travel to the nucleus, CREB turns on genes, and new proteins return to the spine and hold the added receptors in place. Anisomycin blocks this step, and the potentiation fades as it does after a single tetanus.</p>
+    <p><b>Depression.</b> Fifteen minutes of 1 Hz stimulation gives a small, prolonged rise in Ca²⁺ that activates phosphatases instead of CaMKII. AMPA receptors are removed and the response falls below baseline, or a potentiated synapse is brought back down (Dudek &amp; Bear, 1992).</p>
+
+    <h2>Try This</h2>
+    <ol>
+      <li>Press Test pulse a few times. Na⁺ enters through the AMPA receptors, the Mg²⁺ stays put, and the membrane potential trace rises a few millivolts.</li>
+      <li>Press Tetanus. Watch the membrane potential climb into the shaded band, the Mg²⁺ leave the NMDA receptors, and Ca²⁺ pour in. Over the next few minutes receptors move from the endosome to the synapse and the dots on the lower plot settle near 165%. Keep watching: within about three hours they drift back toward 100%.</li>
+      <li>Reset, switch on APV, and press Tetanus. The spine depolarizes less and no Ca²⁺ enters. The response jumps for a minute or two (post-tetanic potentiation, a presynaptic effect) and returns to baseline.</li>
+      <li>Choose "Three tetani, 10 min apart." The signal reaches the nucleus, new proteins arrive, and the potentiation holds.</li>
+      <li>Choose "Three tetani under anisomycin." Induction and early expression are normal; the late phase never arrives.</li>
+      <li>Choose "Pairing." A weak input that does nothing alone potentiates the synapse when the cell is depolarized at the same moment.</li>
+      <li>After potentiating the synapse, press Low frequency. Receptors leave the synapse and the response drops.</li>
+    </ol>
+
+    <h2>What Is Simplified</h2>
+    <ul>
+      <li>Time is compressed. Each stimulus plays in slow motion in milliseconds; between stimuli the clock runs in minutes. Pairing and low-frequency stimulation show a few pulses to stand for the 60 to 900 used in experiments.</li>
+      <li>The picture is one synapse and the recording is a field EPSP, the average of thousands of synapses. Release is drawn at its average strength; a real single synapse releases one vesicle or none on each trial.</li>
+      <li>The Mg²⁺ block follows the measured voltage dependence (Jahr &amp; Stevens, 1990). The other numbers are chosen to reproduce the sizes and time courses in the papers cited; they are not fitted to data.</li>
+      <li>The retrograde signal is drawn dashed. Nitric oxide has been proposed for this role (Arancio et al., 1996), but at CA1 synapses the weight of evidence favors a postsynaptic change in AMPA receptors (Nicoll, 2017). The model gives it a small effect.</li>
+      <li>CaMKII stands in for several kinases (PKC, PKA, MAPK), and "new proteins" stands in for many gene products. Receptor counts are drawing counts; a real CA1 synapse has tens of AMPA receptors.</li>
+    </ul>
+
+    <h2>References</h2>
+    <div class="refs">
+      <p>Arancio, O., Kiebler, M., Lee, C. J., Lev-Ram, V., Tsien, R. Y., Kandel, E. R., &amp; Hawkins, R. D. (1996). Nitric oxide acts directly in the presynaptic neuron to produce long-term potentiation in cultured hippocampal neurons. <i>Cell, 87</i>(6), 1025&ndash;1035. <a href="https://doi.org/10.1016/s0092-8674(00)81797-3">https://doi.org/10.1016/s0092-8674(00)81797-3</a></p>
+      <p>Benke, T. A., Lüthi, A., Isaac, J. T., &amp; Collingridge, G. L. (1998). Modulation of AMPA receptor unitary conductance by synaptic activity. <i>Nature, 393</i>(6687), 793&ndash;797. <a href="https://doi.org/10.1038/31709">https://doi.org/10.1038/31709</a></p>
+      <p>Bliss, T. V., &amp; Lømo, T. (1973). Long-lasting potentiation of synaptic transmission in the dentate area of the anaesthetized rabbit following stimulation of the perforant path. <i>The Journal of Physiology, 232</i>(2), 331&ndash;356. <a href="https://doi.org/10.1113/jphysiol.1973.sp010273">https://doi.org/10.1113/jphysiol.1973.sp010273</a></p>
+      <p>Collingridge, G. L., Kehl, S. J., &amp; McLennan, H. (1983). Excitatory amino acids in synaptic transmission in the Schaffer collateral-commissural pathway of the rat hippocampus. <i>The Journal of Physiology, 334</i>, 33&ndash;46. <a href="https://doi.org/10.1113/jphysiol.1983.sp014478">https://doi.org/10.1113/jphysiol.1983.sp014478</a></p>
+      <p>Dudek, S. M., &amp; Bear, M. F. (1992). Homosynaptic long-term depression in area CA1 of hippocampus and effects of N-methyl-D-aspartate receptor blockade. <i>Proceedings of the National Academy of Sciences, 89</i>(10), 4363&ndash;4367. <a href="https://doi.org/10.1073/pnas.89.10.4363">https://doi.org/10.1073/pnas.89.10.4363</a></p>
+      <p>Frey, U., Krug, M., Reymann, K. G., &amp; Matthies, H. (1988). Anisomycin, an inhibitor of protein synthesis, blocks late phases of LTP phenomena in the hippocampal CA1 region in vitro. <i>Brain Research, 452</i>(1&ndash;2), 57&ndash;65. <a href="https://doi.org/10.1016/0006-8993(88)90008-x">https://doi.org/10.1016/0006-8993(88)90008-x</a></p>
+      <p>Huang, Y. Y., &amp; Kandel, E. R. (1994). Recruitment of long-lasting and protein kinase A-dependent long-term potentiation in the CA1 region of hippocampus requires repeated tetanization. <i>Learning &amp; Memory, 1</i>(1), 74&ndash;82.</p>
+      <p>Jahr, C. E., &amp; Stevens, C. F. (1990). Voltage dependence of NMDA-activated macroscopic conductances predicted by single-channel kinetics. <i>Journal of Neuroscience, 10</i>(9), 3178&ndash;3182. <a href="https://doi.org/10.1523/JNEUROSCI.10-09-03178.1990">https://doi.org/10.1523/JNEUROSCI.10-09-03178.1990</a></p>
+      <p>Lisman, J., Schulman, H., &amp; Cline, H. (2002). The molecular basis of CaMKII function in synaptic and behavioural memory. <i>Nature Reviews Neuroscience, 3</i>(3), 175&ndash;190. <a href="https://doi.org/10.1038/nrn753">https://doi.org/10.1038/nrn753</a></p>
+      <p>Malenka, R. C., &amp; Bear, M. F. (2004). LTP and LTD: An embarrassment of riches. <i>Neuron, 44</i>(1), 5&ndash;21. <a href="https://doi.org/10.1016/j.neuron.2004.09.012">https://doi.org/10.1016/j.neuron.2004.09.012</a></p>
+      <p>Malinow, R., Schulman, H., &amp; Tsien, R. W. (1989). Inhibition of postsynaptic PKC or CaMKII blocks induction but not expression of LTP. <i>Science, 245</i>(4920), 862&ndash;866. <a href="https://doi.org/10.1126/science.2549638">https://doi.org/10.1126/science.2549638</a></p>
+      <p>Matsuzaki, M., Honkura, N., Ellis-Davies, G. C. R., &amp; Kasai, H. (2004). Structural basis of long-term potentiation in single dendritic spines. <i>Nature, 429</i>(6993), 761&ndash;766. <a href="https://doi.org/10.1038/nature02617">https://doi.org/10.1038/nature02617</a></p>
+      <p>Mayer, M. L., Westbrook, G. L., &amp; Guthrie, P. B. (1984). Voltage-dependent block by Mg²⁺ of NMDA responses in spinal cord neurones. <i>Nature, 309</i>(5965), 261&ndash;263. <a href="https://doi.org/10.1038/309261a0">https://doi.org/10.1038/309261a0</a></p>
+      <p>Nicoll, R. A. (2017). A brief history of long-term potentiation. <i>Neuron, 93</i>(2), 281&ndash;290. <a href="https://doi.org/10.1016/j.neuron.2016.12.015">https://doi.org/10.1016/j.neuron.2016.12.015</a></p>
+      <p>Nowak, L., Bregestovski, P., Ascher, P., Herbet, A., &amp; Prochiantz, A. (1984). Magnesium gates glutamate-activated channels in mouse central neurones. <i>Nature, 307</i>(5950), 462&ndash;465. <a href="https://doi.org/10.1038/307462a0">https://doi.org/10.1038/307462a0</a></p>
+      <p>Shi, S. H., Hayashi, Y., Petralia, R. S., Zaman, S. H., Wenthold, R. J., Svoboda, K., &amp; Malinow, R. (1999). Rapid spine delivery and redistribution of AMPA receptors after synaptic NMDA receptor activation. <i>Science, 284</i>(5421), 1811&ndash;1816. <a href="https://doi.org/10.1126/science.284.5421.1811">https://doi.org/10.1126/science.284.5421.1811</a></p>
+      <p>Zucker, R. S., &amp; Regehr, W. G. (2002). Short-term synaptic plasticity. <i>Annual Review of Physiology, 64</i>, 355&ndash;405. <a href="https://doi.org/10.1146/annurev.physiol.64.092501.114547">https://doi.org/10.1146/annurev.physiol.64.092501.114547</a></p>
+    </div>
+  </section>
+  <footer>Drawn for PSYCH 238 (Biopsychology), St. Olaf College. Built as a standalone page; nothing is sent anywhere.</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ===================== MODEL ===================== */
+/*MODEL-START*/
+const P = {
+  Vrest:-70, tauM:15, tauA:4, tauN:70, tauCa:40, a0:0.75, n0:0.9, nmax:4.0, kc:0.06, ECa:120,
+  Kh:0.6, kon:0.003, N0:5, Nmax:8.5, pr0:0.30
+};
+function mgB(V){ return 1/(1 + (1/3.57)*Math.exp(-0.062*V)); }      // Jahr & Stevens 1990, 1 mM Mg
+function newState(){ return {T:0, Le:0, Ll:0, D:0, phos:0, retro:0, Nsyn:P.N0, size:1, ptp:0, tets:[], cons:null, apv:false, ani:false}; }
+function strength(S){ // relative AMPA response of the synapse (1 = baseline), without PTP
+  return (S.Nsyn/P.N0) * (1+0.15*S.phos) * (1+0.10*S.retro);
+}
+function relFactor(S){ return (1+0.10*S.retro)*(1+S.ptp); }
+function makeEvent(kind){
+  if(kind==='test') return {kind, pulses:[5], dur:110, clamp:false};
+  if(kind==='tet'){ const p=[]; for(let i=0;i<100;i++)p.push(5+i*10); return {kind, pulses:p, dur:1160, clamp:false}; }
+  if(kind==='pair'){ const p=[]; for(let i=0;i<8;i++)p.push(20+i*100); return {kind, pulses:p, dur:880, clamp:true}; }
+  if(kind==='lfs'){ const p=[]; for(let i=0;i<6;i++)p.push(10+i*130); return {kind, pulses:p, dur:800, clamp:false}; }
+}
+function simulate(ev, S){
+  const dt=0.25, n=Math.ceil(ev.dur/dt)+1;
+  const V=new Float32Array(n), Ca=new Float32Array(n), gA=new Float32Array(n), flux=new Float32Array(n), B=new Float32Array(n);
+  const rel=relFactor(S), post=(S.Nsyn/P.N0)*(1+0.15*S.phos);
+  let v=P.Vrest, ca=0, ga=0, gn=0, x=0, pi=0, caPeak=0, vPeak=P.Vrest;
+  for(let i=0;i<n;i++){
+    const t=i*dt;
+    while(pi<ev.pulses.length && ev.pulses[pi]<=t){ ga+=P.a0*post*rel; gn+=P.n0*rel*(1-gn/P.nmax); pi++; }
+    const clampOn = ev.clamp && t>10 && t<ev.dur-60;
+    if(clampOn) v += (-10 - v)*dt/3;
+    const b=mgB(v), gne = S.apv?0:gn;
+    if(!clampOn) v += dt*(-(v-P.Vrest) - ga*v - gne*b*v)/P.tauM;
+    const f = P.kc*gne*b*(P.ECa - v)/(P.ECa+70);
+    ca += dt*(f - ca/P.tauCa);
+    ga -= dt*ga/P.tauA; gn -= dt*gn/P.tauN;
+    const h = Math.pow(ca,4)/(Math.pow(ca,4)+Math.pow(P.Kh,4));
+    x += dt*P.kon*h*(1-x);
+    V[i]=v; Ca[i]=ca; gA[i]=ga; flux[i]=f; B[i]=b;
+    if(ca>caPeak)caPeak=ca; if(v>vPeak)vPeak=v;
+  }
+  return {dt,n,V,Ca,gA,flux,B,x,caPeak,vPeak};
+}
+function applyEvent(ev, R, S){ // long-term consequences of one stimulus
+  const out={ltp:0, ltd:false};
+  if(ev.kind==='tet'){ S.ptp = Math.max(S.ptp, 0.4); }
+  if(ev.kind==='tet' || ev.kind==='pair'){
+    if(R.x>0.15){
+      out.ltp = R.x;
+      const add = R.x*0.75*(1-(S.Le+S.Ll));
+      S.Le += add; S.D *= (1-R.x);
+      S.tets = S.tets.filter(t=>S.T-t<=30); S.tets.push(S.T);
+      if(S.tets.length>=3 && !S.cons) S.cons={t0:S.T, blocked:S.ani, delivering:false};
+    }
+  }
+  if(ev.kind==='lfs'){
+    S.T += 15;
+    if(!S.apv){ out.ltd=true;
+      if(S.Le+S.Ll>0.08){ S.Le*=0.4; S.Ll*=0.55; }
+      else { S.D += 0.55*(1-S.D); }
+    }
+  }
+  return out;
+}
+function advance(S, dtm){ // slow processes, dtm in minutes
+  S.T += dtm;
+  const L=S.Le+S.Ll;
+  const Ntarget = P.N0 + L*(P.Nmax-P.N0) - S.D*2;
+  S.Nsyn += (Ntarget-S.Nsyn)*(1-Math.exp(-dtm/3));
+  S.phos += (Math.min(1,L*1.3)-S.phos)*(1-Math.exp(-dtm/1.5));
+  S.retro += (L-S.retro)*(1-Math.exp(-dtm/5));
+  S.size += ((1+0.35*L-0.15*S.D)-S.size)*(1-Math.exp(-dtm/4));
+  S.ptp *= Math.exp(-dtm/1.5);
+  let tau=80;
+  if(S.cons){
+    if(S.ani && S.T-S.cons.t0<40) S.cons.blocked=true;
+    if(!S.cons.blocked){
+      tau=250;
+      if(S.T-S.cons.t0>=20){ S.cons.delivering=true; const mv=S.Le*(1-Math.exp(-dtm/15)); S.Le-=mv; S.Ll+=mv; tau=1e9; }
+    }
+  }
+  S.Le *= Math.exp(-dtm/tau);
+}
+/*MODEL-END*/
+if(typeof module!=='undefined' && typeof document==='undefined'){ module.exports={P,mgB,newState,strength,makeEvent,simulate,applyEvent,advance}; return; }
+
+/* ===================== VIEW ===================== */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const W=1240,H=700;
+(function hidpi(){const d=Math.min(2,window.devicePixelRatio||1);cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);})();
+const C={pre:'#fb923c',preFill:'#3a2413',post:'#94a3b8',postFill:'#1a2438',glu:'#f0abfc',na:'#7dd3fc',ca:'#4ade80',mg:'#f87171',
+  ampa:'#38bdf8',nmda:'#a78bfa',camk:'#fbbf24',prot:'#2dd4bf',retro:'#cbd5e1',ink:'#e8eef8',muted:'#94a3b8',faint:'#5b6b86',grid:'#243149',ves:'#fdba74'};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+let S=newState();
+let ev=null, evR=null, evT=0, evOut=null, lastTrace=null, queue=[], script=[], scriptName='';
+let recording=true, nextTest=0, points=[], marks=[];
+let parts=[], recs=[], mgPos=[0,0], camGlow=0, retroT=0, lastPulseIdx=0, fuse=[], endoFlash=0, noteT=0, noteMsg='';
+let rngS=12345; function rnd(){rngS=(rngS*1664525+1013904223)>>>0;return rngS/4294967296;}
+
+/* geometry */
+const CX=380, PRE_Y=236, POST_Y=282;      // membranes facing the cleft
+const CAM={x:CX+58,y:POST_Y+112}, ENDO={x:CX-72,y:POST_Y+138};
+function hw(){ return 132*S.size; }
+function slotX(i){ const k=Math.floor(i/2), side=(i%2===0)?-1:1; return CX + side*(48+27*k); }
+const NMDA_X=[CX-17, CX+17];
+function initRecs(){ recs=[]; for(let i=0;i<12;i++){ const a=i/12*Math.PI*2; recs.push({i, st:(i<P.N0?'psd':'endo'), slot:i<P.N0?i:-1, x:0,y:0, a}); }
+  recs.forEach(r=>{const t=recTarget(r); r.x=t.x; r.y=t.y;}); }
+function recTarget(r){
+  if(r.st==='psd') return {x:slotX(r.slot), y:POST_Y};
+  if(r.st==='in' || r.st==='out'){ const side=(r.slot%2===0)?-1:1; return {x:CX+side*(hw()-2), y:POST_Y+34}; }
+  return {x:ENDO.x+Math.cos(r.a)*21, y:ENDO.y+Math.sin(r.a)*21};
+}
+function updateRecs(dt){
+  const want=Math.max(2,Math.min(10,Math.round(S.Nsyn)));
+  const inPsd=recs.filter(r=>r.st==='psd'||r.st==='in');
+  if(inPsd.length<want){ const used=new Set(inPsd.map(r=>r.slot)); let s=0; while(used.has(s))s++; const r=recs.find(r=>r.st==='endo'); if(r){r.st='in';r.slot=s;r.phase=0;endoFlash=1;} }
+  else if(inPsd.length>want){ const r=inPsd.filter(r=>r.st==='psd').sort((a,b)=>b.slot-a.slot)[0]; if(r){r.st='out';r.phase=0;} }
+  const sp=90*dt;
+  recs.forEach(r=>{
+    let t=recTarget(r);
+    if(r.st==='in' && r.phase===1) t={x:slotX(r.slot),y:POST_Y};
+    if(r.st==='out' && r.phase===1) t=recTarget({st:'endo',a:r.a});
+    const dx=t.x-r.x, dy=t.y-r.y, d=Math.hypot(dx,dy);
+    if(d<=sp){ r.x=t.x; r.y=t.y;
+      if(r.st==='in'){ if(r.phase===0) r.phase=1; else r.st='psd'; }
+      else if(r.st==='out'){ if(r.phase===0) r.phase=1; else {r.st='endo'; r.slot=-1;} }
+    } else { r.x+=dx/d*sp; r.y+=dy/d*sp; }
+  });
+}
+
+/* particles */
+function spawn(type,x,y,vx,vy,life,tx,ty){ if(parts.length<420) parts.push({type,x,y,vx,vy,life,age:0,tx,ty}); }
+function updateParts(dt){
+  for(const p of parts){ p.age+=dt;
+    if(p.tx!==undefined){ p.vx+=(p.tx-p.x)*dt*6; p.vy+=(p.ty-p.y)*dt*6; p.vx*=0.9; p.vy*=0.9; }
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if(p.type==='glu'){ p.vx+=(rnd()-.5)*300*dt; if(p.y>POST_Y-9){p.y=POST_Y-9;p.vy=0;} if(p.y<PRE_Y+6){p.y=PRE_Y+6;p.vy=Math.abs(p.vy);} }
+  }
+  parts=parts.filter(p=>p.age<p.life);
+}
+
+/* events */
+function request(kind, quiet){
+  if(ev){ if(queue.length<4) queue.push(kind); return; }
+  ev=makeEvent(kind); evR=simulate(ev,S); evT=0; lastPulseIdx=0; evOut=null;
+  lastTrace={ev,R:evR,upto:0};
+  if(kind!=='test') marks.push({T:S.T,kind});
+  const instant = (kind==='test' && (reduced || speedV()>=5)) || quiet;
+  if(instant){ evT=ev.dur; lastTrace.upto=evR.n-1; finishEvent(); }
+}
+function finishEvent(){
+  const kind=ev.kind, R=evR;
+  if(kind==='test'){ points.push({T:S.T, y:100*strength(S)*(1+S.ptp)*(1+(rnd()-.5)*0.06)}); }
+  evOut=applyEvent(ev,R,S);
+  if(evOut.ltp>0.15){ retroT=3; camGlow=1; }
+  if(kind==='lfs') nextTest=Math.max(nextTest, Math.ceil(S.T/5)*5);
+  if(kind==='tet'||kind==='pair'){ noteT=7; noteMsg = evOut.ltp>0.15 ? 'ltp' : (S.apv?'apv':'weak'); }
+  if(kind==='lfs'){ noteT=7; noteMsg = evOut.ltd?'ltd':'apv2'; }
+  ev=null;
+  if(queue.length) request(queue.shift());
+}
+function speedV(){ return +$('speed').value; }
+function evRate(){ // event ms per real second
+  const base = ev.kind==='test'?55 : ev.kind==='tet'?240 : ev.kind==='pair'?190 : 170;
+  return base*(1+(speedV()-1)*0.45);
+}
+function stepEvent(dt){
+  const prevT=evT; evT=Math.min(ev.dur, evT+dt*evRate());
+  const i=Math.min(evR.n-1, Math.floor(evT/evR.dt)); lastTrace.upto=i;
+  // pulses crossed -> release
+  let released=0;
+  while(lastPulseIdx<ev.pulses.length && ev.pulses[lastPulseIdx]<=evT){ lastPulseIdx++; released++; }
+  if(released){
+    const rf=relFactor(S), sites = rf>1.08?2:1;
+    for(let s=0;s<sites;s++){ const sx=CX+[-70,0,70][Math.floor(rnd()*3)]; fuse.push({x:sx,t:0.22});
+      const n = ev.kind==='tet'?5:9; for(let k=0;k<n;k++) spawn('glu', sx+(rnd()-.5)*10, PRE_Y+5, (rnd()-.5)*150, 60+rnd()*90, 0.55+rnd()*0.3); }
+  }
+  // ion flow
+  const gA=evR.gA[i], fl=evR.flux[i], post=(S.Nsyn/P.N0);
+  const naRate=Math.min(150, gA*90/Math.max(.6,post))*dt;
+  recs.forEach(r=>{ if(r.st==='psd' && rnd()<naRate) spawn('na', r.x, POST_Y+8, (rnd()-.5)*30, 70+rnd()*50, 0.6); });
+  const caRate=Math.min(1, fl*900*dt);
+  NMDA_X.forEach(x=>{ if(rnd()<caRate) spawn('ca', x, POST_Y+10, (rnd()-.5)*40, 60, 0.9, CAM.x+(rnd()-.5)*30, CAM.y+(rnd()-.5)*24); });
+  if(evR.Ca[i]>P.Kh) camGlow=Math.min(1,camGlow+dt*2.5);
+  if(evT>=ev.dur) finishEvent();
+}
+function curV(){ if(ev){ return evR.V[Math.min(evR.n-1,Math.floor(evT/evR.dt))]; } return P.Vrest; }
+function curB(){ return mgB(curV()); }
+
+/* script runner */
+const SCRIPTS={
+  one:[[10,'tet']],
+  three:[[10,'tet'],[20,'tet'],[30,'tet']],
+  apv:[[0,'apv1'],[10,'tet'],[30,'apv0']],
+  ani:[[0,'ani1'],[10,'tet'],[20,'tet'],[30,'tet'],[90,'ani0']],
+  pair:[[10,'pair']],
+  ltd:[[10,'lfs']]
+};
+function runScript(name){ reset(); script=SCRIPTS[name].map(s=>({at:s[0],do:s[1]})); scriptName=name; recording=true; $('bRec').setAttribute('aria-pressed','true'); }
+function stepScript(){ while(script.length && S.T>=script[0].at && !ev){ const s=script.shift();
+  if(s.do==='apv1'||s.do==='apv0'){ S.apv=s.do==='apv1'; $('bApv').setAttribute('aria-pressed',S.apv); }
+  else if(s.do==='ani1'||s.do==='ani0'){ S.ani=s.do==='ani1'; $('bAni').setAttribute('aria-pressed',S.ani); }
+  else request(s.do); } }
+
+function reset(){ S=newState(); ev=null; evR=null; queue=[]; script=[]; scriptName=''; points=[]; marks=[]; parts=[]; fuse=[]; lastTrace=null; nextTest=0; camGlow=0; retroT=0; noteT=0; mgPos=[0,0];
+  $('bApv').setAttribute('aria-pressed','false'); $('bAni').setAttribute('aria-pressed','false'); initRecs(); }
+
+/* ===================== DRAWING ===================== */
+function txt(s,x,y,o){ o=o||{}; ctx.font=(o.w||400)+' '+(o.size||13.5)+'px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+  ctx.fillStyle=o.color||C.muted; ctx.textAlign=o.align||'left'; ctx.textBaseline=o.base||'alphabetic'; ctx.fillText(s,x,y); }
+function line(x1,y1,x2,y2,col,w,dash){ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.strokeStyle=col; ctx.lineWidth=w||1; ctx.setLineDash(dash||[]); ctx.stroke(); ctx.setLineDash([]); }
+function leader(x1,y1,x2,y2){ line(x1,y1,x2,y2,'#475569',1); ctx.beginPath(); ctx.arc(x2,y2,2.2,0,7); ctx.fillStyle='#64748b'; ctx.fill(); }
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+function drawScene(tNow){
+  const v=curV(), b=curB(), h=hw();
+  /* dendrite shaft */
+  ctx.fillStyle=C.postFill; ctx.strokeStyle=C.post; ctx.lineWidth=2;
+  rr(20,612,720,120,18); ctx.fill(); ctx.stroke();
+  /* neck + head */
+  const headH=262*Math.sqrt(S.size), headB=POST_Y+headH;
+  ctx.beginPath();
+  ctx.moveTo(CX-28,614); ctx.lineTo(CX-28,headB-6);
+  ctx.quadraticCurveTo(CX-h-6,headB-10, CX-h, headB-70);
+  ctx.lineTo(CX-h, POST_Y+26); ctx.quadraticCurveTo(CX-h,POST_Y, CX-h+26,POST_Y);
+  ctx.lineTo(CX+h-26,POST_Y); ctx.quadraticCurveTo(CX+h,POST_Y, CX+h,POST_Y+26);
+  ctx.lineTo(CX+h, headB-70); ctx.quadraticCurveTo(CX+h+6,headB-10, CX+28,headB-6); ctx.lineTo(CX+28,614);
+  const dep=Math.max(0,Math.min(1,(v+70)/60));
+  ctx.fillStyle='rgb('+Math.round(26+70*dep)+','+Math.round(36+26*dep)+','+Math.round(56+10*dep)+')';
+  ctx.fill(); ctx.strokeStyle=C.post; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle=C.postFill; ctx.fillRect(CX-27,606,54,16);
+  /* postsynaptic density */
+  line(CX-h+30,POST_Y+5,CX+h-30,POST_Y+5,'#64748b',5+3*S.Ll);
+  /* presynaptic terminal */
+  const flash = ev? Math.max(0,1-((evT-(ev.pulses[Math.max(0,lastPulseIdx-1)]||-99))/8)) : 0;
+  ctx.beginPath();
+  ctx.moveTo(CX-34,0); ctx.lineTo(CX-34,60); ctx.quadraticCurveTo(CX-200,70, CX-200,170);
+  ctx.quadraticCurveTo(CX-200,PRE_Y, CX-150,PRE_Y); ctx.lineTo(CX+150,PRE_Y);
+  ctx.quadraticCurveTo(CX+200,PRE_Y, CX+200,170); ctx.quadraticCurveTo(CX+200,70, CX+34,60); ctx.lineTo(CX+34,0);
+  ctx.fillStyle=C.preFill; ctx.fill(); ctx.strokeStyle=C.pre; ctx.lineWidth=2+3*flash; ctx.stroke();
+  if(flash>0.02 && lastPulseIdx>0){ ctx.globalAlpha=flash*0.35; ctx.fillStyle='#fde68a'; ctx.fill(); ctx.globalAlpha=1; }
+  /* vesicles */
+  const ready = 3 + Math.round(2*Math.min(1,S.retro+S.ptp));
+  for(let i=0;i<14;i++){ const col=i%5,row=Math.floor(i/5); const x=CX-120+col*60+(row%2)*28, y=112+row*36; ves(x,y,0.8); }
+  for(let i=0;i<5;i++){ const x=CX-140+i*70; ves(x,PRE_Y-13, i<ready?1:0.35); }
+  fuse.forEach(f=>{ ctx.beginPath(); ctx.arc(f.x,PRE_Y-2,11,Math.PI,0); ctx.strokeStyle=C.glu; ctx.lineWidth=2.5; ctx.stroke(); });
+  /* receptors */
+  const gA = ev? evR.gA[Math.min(evR.n-1,Math.floor(evT/evR.dt))]:0;
+  recs.forEach((r,idx)=>{ const open = r.st==='psd' && gA>0.04; drawAMPA(r.x,r.y,open, r.st==='psd' && (r.slot/Math.max(1,Math.round(S.Nsyn))) < S.phos-0.05, r.st!=='psd', r.st==='endo'); });
+  NMDA_X.forEach((x,k)=>{ const open = !S.apv && b>0.2 && ev && evR.flux[Math.min(evR.n-1,Math.floor(evT/evR.dt))]>0.002;
+    drawNMDA(x,POST_Y,open);
+    const target = (b>0.2)?1:0; mgPos[k]+= (target-mgPos[k])*0.18;
+    const mx=x+ (k?1:-1)*20*mgPos[k], my=POST_Y-3-24*mgPos[k];
+    ctx.beginPath(); ctx.arc(mx,my,5.2,0,7); ctx.fillStyle=C.mg; ctx.fill();
+    if(S.apv){ ctx.beginPath(); ctx.moveTo(x-9,POST_Y-22); ctx.lineTo(x+9,POST_Y-22); ctx.lineTo(x,POST_Y-12); ctx.closePath(); ctx.fillStyle='#facc15'; ctx.fill(); }
+  });
+  /* endosome */
+  ctx.beginPath(); ctx.arc(ENDO.x,ENDO.y,33,0,7); ctx.strokeStyle='rgba(56,189,248,'+(0.45+0.5*endoFlash)+')'; ctx.lineWidth=1.6; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]);
+  /* CaMKII */
+  drawCaMKII(CAM.x,CAM.y, Math.max(camGlow, Math.min(1,(S.Le+S.Ll)*1.4)));
+  /* particles */
+  for(const p of parts){ const a=Math.max(0,1-p.age/p.life);
+    ctx.globalAlpha=Math.min(1,a*1.6);
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.type==='glu'?3:p.type==='prot'?3.6:3.2,0,7);
+    ctx.fillStyle = p.type==='glu'?C.glu : p.type==='na'?C.na : p.type==='ca'?C.ca : p.type==='prot'?C.prot : p.type==='sig'?C.camk : C.retro; ctx.fill(); }
+  ctx.globalAlpha=1;
+  /* nucleus inset */
+  const nx=96, ny=560;
+  ctx.beginPath(); ctx.ellipse(nx,ny+96,62,34,0,0,7);
+  const cons=S.cons && !S.cons.blocked, act = cons? Math.min(1,(S.T-S.cons.t0)/10):0;
+  ctx.fillStyle='rgba(45,212,191,'+(0.08+0.25*act)+')'; ctx.fill(); ctx.strokeStyle=cons?C.prot:'#475569'; ctx.lineWidth=1.6; ctx.stroke();
+  ctx.beginPath(); for(let i=0;i<=40;i++){ const xx=nx-40+i*2, yy=ny+96+Math.sin(i*0.7+ (cons?tNow*3:0))*7; i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);} ctx.strokeStyle=cons?C.prot:'#64748b'; ctx.lineWidth=1.5; ctx.stroke();
+  txt('nucleus', nx, ny+122, {align:'center',size:12.5,color:cons?C.prot:C.faint});
+  if(S.cons && S.cons.blocked){ txt('✕', nx+78, ny+84, {size:22,color:'#facc15',w:700}); }
+
+  /* ---------- labels ---------- */
+  txt('Presynaptic terminal', 18, 34, {color:C.pre,w:600,size:15});
+  txt('(CA3 axon)', 18, 53, {size:13});
+  txt('action potential', CX+44, 22, {size:12.5,color:C.faint});
+  txt('vesicles of', 610, 112, {color:C.ves}); txt('glutamate', 610, 130, {color:C.ves}); leader(606,114, CX+136,118);
+  txt('Glutamate', 610, 258, {color:C.glu}); leader(606,254, CX+176,PRE_Y+22);
+  txt('AMPA receptor', 610, 296, {color:C.ampa}); txt('Na⁺ in', 610, 314, {color:C.na,size:12.5});
+  txt('NMDA receptor', 18, 258, {color:C.nmda}); leader(120,254, NMDA_X[0]-12, POST_Y-8);
+  txt('Mg²⁺ plug', 18, 278, {color:C.mg,size:12.5});
+  txt('Dendritic spine', 18, 330, {color:'#cbd5e1',w:600,size:15});
+  txt('(CA1 pyramidal neuron)', 18, 349, {size:13});
+  txt('Ca²⁺', CX+8, POST_Y+52, {color:C.ca,w:600});
+  txt('CaMKII', CAM.x+36, CAM.y+4, {color:C.camk,w:600});
+  txt(camGlow>0.3||S.Le+S.Ll>0.1?'active':'inactive', CAM.x+36, CAM.y+21, {size:12,color:C.faint});
+  txt('Spare AMPA receptors', 18, 432, {color:C.ampa}); txt('(recycling endosome)', 18, 450, {size:12.5});
+  leader(160,428, ENDO.x-34, ENDO.y);
+  txt('Dendrite, to the cell body', 560, 650, {color:C.faint,size:13});
+  txt('CREB → genes', 172, 648, {size:13,color:cons?C.prot:C.faint});
+  txt('new proteins', 172, 668, {size:13,color:cons?C.prot:C.faint});
+  /* retrograde */
+  ctx.globalAlpha = 0.35+0.65*Math.min(1,retroT/3+S.retro);
+  line(CX+h+22,POST_Y+70, CX+h+22, PRE_Y-36, C.retro,1.6,[5,5]);
+  ctx.beginPath(); ctx.moveTo(CX+h+22,PRE_Y-46); ctx.lineTo(CX+h+16,PRE_Y-34); ctx.lineTo(CX+h+28,PRE_Y-34); ctx.closePath(); ctx.fillStyle=C.retro; ctx.fill();
+  ctx.globalAlpha=1;
+  txt('retrograde signal', 610, 392, {size:12.5,color:C.retro}); txt('(proposed)', 610, 408, {size:12.5,color:C.faint});
+  /* membrane potential badge */
+  rr(CX-58,POST_Y+headH-58,116,30,8); ctx.fillStyle='rgba(11,17,32,.75)'; ctx.fill();
+  txt(v.toFixed(0).replace('-','−')+' mV', CX, POST_Y+headH-37, {align:'center',color:'#fff',w:600,size:15});
+  /* clock */
+  txt('time '+fmtT(S.T), 728, 34, {align:'right',color:C.ink,w:600,size:15});
+  if(ev) txt(ev.kind==='lfs'?'6 of 900 pulses shown': ev.kind==='pair'?'8 of about 60 pairings shown':'slow motion: '+Math.round(evT)+' ms', 728, 53, {align:'right',size:12.5,color:C.faint});
+}
+function fmtT(T){ const m=Math.floor(T); return (m>=60? Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min' : m+' min'); }
+function ves(x,y,a){ ctx.globalAlpha=a; ctx.beginPath(); ctx.arc(x,y,11,0,7); ctx.fillStyle='#5a3a1b'; ctx.fill(); ctx.strokeStyle=C.ves; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.fillStyle=C.glu; for(let k=0;k<4;k++){ ctx.beginPath(); ctx.arc(x-4+(k%2)*8, y-4+Math.floor(k/2)*8, 2,0,7); ctx.fill(); } ctx.globalAlpha=1; }
+function drawAMPA(x,y,open,ph,moving,small){ const g=open?5:2.2; ctx.fillStyle=C.ampa; if(moving) ctx.globalAlpha=0.9;
+  if(small){ rr(x-5,y-7,4,14,2); ctx.fill(); rr(x+1,y-7,4,14,2); ctx.fill(); ctx.globalAlpha=1; return; }
+  rr(x-g-7,y-13,7,26,3); ctx.fill(); rr(x+g,y-13,7,26,3); ctx.fill();
+  if(open){ ctx.fillStyle='rgba(125,211,252,.35)'; ctx.fillRect(x-g,y-13,2*g,26); }
+  if(ph){ ctx.beginPath(); ctx.arc(x+g+9,y+13,5,0,7); ctx.fillStyle=C.camk; ctx.fill(); txt('P',x+g+9,y+16.5,{align:'center',size:8.5,color:'#1a1a1a',w:700}); }
+  ctx.globalAlpha=1; }
+function drawNMDA(x,y,open){ ctx.fillStyle=C.nmda; rr(x-12,y-17,8,34,3); ctx.fill(); rr(x+4,y-17,8,34,3); ctx.fill();
+  if(open){ ctx.fillStyle='rgba(74,222,128,.35)'; ctx.fillRect(x-4,y-17,8,34); } }
+function drawCaMKII(x,y,a){ for(let k=0;k<6;k++){ const an=k/6*Math.PI*2; ctx.beginPath(); ctx.arc(x+Math.cos(an)*13,y+Math.sin(an)*13,7.5,0,7);
+    ctx.fillStyle='rgba(251,191,36,'+(0.22+0.78*a)+')'; ctx.fill(); ctx.strokeStyle=C.camk; ctx.lineWidth=1; ctx.stroke(); }
+  if(a>0.5){ ctx.beginPath(); ctx.arc(x,y,30,0,7); ctx.strokeStyle='rgba(251,191,36,'+(0.5*a)+')'; ctx.lineWidth=2; ctx.stroke(); } }
+
+/* ---------- plots ---------- */
+const PX0=800, PX1=1218;
+function axes(x0,y0,x1,y1){ line(x0,y0,x0,y1,C.grid,1.2); line(x0,y1,x1,y1,C.grid,1.2); }
+function drawPlots(){
+  /* 1: membrane potential */
+  const a={x0:PX0,x1:PX1,y0:44,y1:206};
+  txt('Spine membrane potential during the stimulus', a.x0-34, 26, {color:C.ink,w:600,size:14});
+  const Yv=v=>a.y1-(v+80)/80*(a.y1-a.y0);
+  ctx.fillStyle='rgba(248,113,113,.10)'; ctx.fillRect(a.x0,Yv(0),a.x1-a.x0,Yv(-45)-Yv(0));
+  txt('Mg²⁺ leaves the NMDA pore', a.x1-6, Yv(-45)-8, {align:'right',size:12.5,color:C.mg});
+  axes(a.x0,a.y0,a.x1,a.y1);
+  [-70,-45,0].forEach(v=>{ txt(String(v).replace('-','−'), a.x0-6, Yv(v)+4, {align:'right',size:12}); line(a.x0,Yv(v),a.x1,Yv(v),C.grid,0.6,[3,4]); });
+  txt('mV', a.x0-6, Yv(-22)+4, {align:'right',size:12});
+  /* 2: calcium */
+  const c={x0:PX0,x1:PX1,y0:250,y1:330};
+  txt('Ca²⁺ in the spine', c.x0-34, 240, {color:C.ink,w:600,size:14});
+  const Yc=v=>c.y1-Math.min(2,v)/2*(c.y1-c.y0);
+  axes(c.x0,c.y0,c.x1,c.y1);
+  line(c.x0,Yc(P.Kh),c.x1,Yc(P.Kh),C.camk,1,[5,4]); txt('enough to switch on CaMKII', c.x1-6, Yc(P.Kh)-6, {align:'right',size:12.5,color:C.camk});
+  if(lastTrace){ const R=lastTrace.R, e=lastTrace.ev, n=lastTrace.upto;
+    const X=i=>a.x0+(i*R.dt)/e.dur*(a.x1-a.x0);
+    ctx.beginPath(); for(let i=0;i<=n;i+=2){ const x=X(i), y=Yv(R.V[i]); i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=1.8; ctx.stroke();
+    ctx.beginPath(); for(let i=0;i<=n;i+=2){ const x=X(i), y=Yc(R.Ca[i]); i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.strokeStyle=C.ca; ctx.lineWidth=2; ctx.stroke();
+    e.pulses.forEach(p=>{ if(p<=n*R.dt) line(a.x0+p/e.dur*(a.x1-a.x0), a.y1, a.x0+p/e.dur*(a.x1-a.x0), a.y1+6, C.pre, 1.2); });
+    txt('0', a.x0, c.y1+16, {align:'center',size:12}); txt(e.dur>500?(e.dur/1000).toFixed(1)+' s':e.dur+' ms', a.x1, c.y1+16, {align:'right',size:12});
+    txt(e.kind==='test'?'test pulse':e.kind==='tet'?'tetanus':e.kind==='pair'?'pairing (cell held at −10 mV)':'low frequency', (a.x0+a.x1)/2, c.y1+16, {align:'center',size:12,color:C.faint});
+  } else { txt('waiting for a stimulus', (a.x0+a.x1)/2, (a.y0+a.y1)/2, {align:'center',color:C.faint}); }
+  /* 3: LTP plot */
+  const l={x0:PX0,x1:PX1,y0:400,y1:630};
+  txt('Field EPSP slope across the experiment', l.x0-34, 382, {color:C.ink,w:600,size:14});
+  const tMax=Math.max(60, Math.ceil((S.T+5)/30)*30), tMin=Math.max(0,tMax-360);
+  const X=t=>l.x0+(t-tMin)/(tMax-tMin)*(l.x1-l.x0), Y=v=>l.y1-(Math.max(40,Math.min(260,v))-40)/220*(l.y1-l.y0);
+  axes(l.x0,l.y0,l.x1,l.y1);
+  [50,100,150,200,250].forEach(v=>{ txt(v+'%', l.x0-6, Y(v)+4, {align:'right',size:12}); line(l.x0,Y(v),l.x1,Y(v), v===100?'#64748b':C.grid, v===100?1.2:0.6, [4,4]); });
+  const stepT = (tMax-tMin)>180?60:(tMax-tMin)>90?30:10;
+  for(let t=Math.ceil(tMin/stepT)*stepT;t<=tMax;t+=stepT){ txt(t>=60&&stepT>=30? (t/60)+' h': t+' min', X(t), l.y1+17, {align:'center',size:12}); line(X(t),l.y1,X(t),l.y1+4,C.grid,1); }
+  marks.forEach(m=>{ if(m.T<tMin) return; const x=X(m.T); const col=m.kind==='tet'?C.pre:m.kind==='pair'?C.nmda:C.na;
+    ctx.beginPath(); ctx.moveTo(x,l.y1-4); ctx.lineTo(x-6,l.y1+ -18); ctx.lineTo(x+6,l.y1-18); ctx.closePath(); ctx.fillStyle=col; ctx.fill(); line(x,l.y0,x,l.y1-18,col,0.8,[2,4]); });
+  points.forEach(p=>{ if(p.T<tMin) return; ctx.beginPath(); ctx.arc(X(p.T),Y(p.y),3.6,0,7); ctx.fillStyle='#e2e8f0'; ctx.fill(); });
+  txt('▲ tetanus', l.x0, l.y1+40, {size:12.5,color:C.pre}); txt('▲ pairing', l.x0+84, l.y1+40, {size:12.5,color:C.nmda}); txt('▲ low frequency', l.x0+164, l.y1+40, {size:12.5,color:C.na}); txt('● test pulse', l.x0+286, l.y1+40, {size:12.5,color:'#e2e8f0'});
+  txt('% of baseline', l.x1, l.y0-6, {align:'right',size:12});
+  if(S.apv||S.ani) txt((S.apv?'APV on  ':'')+(S.ani?'anisomycin on':''), l.x0+8, l.y0+16, {size:12.5,color:'#facc15'});
+}
+
+/* ---------- caption and chips ---------- */
+function caption(){
+  const L=S.Le+S.Ll, b=curB();
+  if(ev){
+    if(ev.kind==='test') return '<b>Test pulse.</b> Glutamate opens the AMPA receptors and Na⁺ enters. The NMDA receptors bind glutamate too, but Mg²⁺ blocks the pore, so almost no Ca²⁺ gets in.';
+    if(ev.kind==='tet'){
+      if(S.apv) return '<b>Tetanus under APV.</b> APV keeps glutamate off the NMDA receptors. The spine depolarizes less than before and no Ca²⁺ enters.';
+      return b>0.2 ? '<b>Induction.</b> The EPSPs have summed and pushed the Mg²⁺ out. Glutamate and depolarization are present together, so the NMDA receptors pass Ca²⁺ into the spine.'
+                   : '<b>Tetanus.</b> One hundred action potentials in one second. Each EPSP lands on top of the last and the spine depolarizes.';
+    }
+    if(ev.kind==='pair') return S.apv? '<b>Pairing under APV.</b> The cell is depolarized, but the NMDA receptors are blocked.' : '<b>Pairing.</b> The cell is held depolarized, so the Mg²⁺ is already out when the weak input releases glutamate. Ca²⁺ enters through the NMDA receptors.';
+    if(ev.kind==='lfs') return '<b>Low-frequency stimulation.</b> Each pulse lets in a trickle of Ca²⁺ through the NMDA receptors. Repeated for 15 minutes, this small rise activates phosphatases, not CaMKII.';
+  }
+  if(noteT>0){
+    if(noteMsg==='ltp') return '<b>Expression.</b> Ca²⁺ has switched on CaMKII. It phosphorylates the AMPA receptors (yellow P) and spare receptors are moving from the endosome into the synapse.';
+    if(noteMsg==='apv') return '<b>No LTP.</b> Without Ca²⁺ through the NMDA receptors, CaMKII stays off. The brief jump in the response is post-tetanic potentiation in the terminal, and it is gone in minutes.';
+    if(noteMsg==='ltd') return '<b>Depression.</b> AMPA receptors are being pulled out of the synapse and returned to the endosome.';
+    if(noteMsg==='apv2') return '<b>No change.</b> Long-term depression at this synapse also needs the NMDA receptors.';
+  }
+  if(S.cons && !S.cons.blocked){
+    if(!S.cons.delivering) return '<b>Toward the late phase.</b> Three tetani have sent a signal to the nucleus. CREB is turning on genes.';
+    if(S.Le>0.03) return '<b>Maintenance.</b> New proteins are arriving from the cell body and locking the added receptors in place.';
+    return '<b>Late LTP.</b> The potentiation no longer depends on the first wave of kinase activity. It is held by newly made proteins and a larger spine.';
+  }
+  if(S.cons && S.cons.blocked && L>0.05) return '<b>Anisomycin.</b> The signal reached the nucleus but no protein can be made. The potentiation is fading like early LTP.';
+  if(S.D>0.08) return '<b>Long-term depression.</b> Fewer AMPA receptors sit at the synapse, so the same glutamate gives a smaller EPSP.';
+  if(L>0.05) return '<b>Early LTP.</b> More AMPA receptors, each passing more current. Without new protein this lasts one to three hours and then fades.';
+  if(points.length && S.T>40 && marks.length) return '<b>Back at baseline.</b> The response to a test pulse is where it started.';
+  return '<b>Baseline.</b> A test pulse every 5 minutes gives the same small EPSP each time.';
+}
+function chips(){
+  const pct=Math.round(100*strength(S)*(1+S.ptp));
+  const ph = (S.Ll>0.25&&S.Le<0.1)?'late LTP' : (S.Le+S.Ll>0.05)?'early LTP' : S.D>0.08?'LTD' : 'baseline';
+  $('chips').innerHTML =
+    '<span class="chip">State <b>'+ph+'</b></span>'+
+    '<span class="chip">Response <b>'+pct+'%</b></span>'+
+    '<span class="chip">AMPA receptors at synapse <b>'+Math.round(S.Nsyn)+'</b></span>'+
+    '<span class="chip">Current per receptor <b>'+Math.round(100*(1+0.15*S.phos))+'%</b></span>'+
+    '<span class="chip">Glutamate released <b>'+Math.round(100*relFactor(S))+'%</b></span>'+
+    '<span class="chip">Spine size <b>'+Math.round(100*S.size)+'%</b></span>'+
+    '<span class="chip">NMDA pore open to Ca²⁺ <b>'+Math.round(100*curB())+'%</b></span>';
+}
+
+/* ===================== LOOP ===================== */
+let last=0, capLast='', chipT=0;
+function frame(ts){
+  const dt=Math.min(0.05,(ts-last)/1000||0); last=ts;
+  if(ev){ stepEvent(dt); }
+  else if(recording || script.length){
+    const dtm = dt*2*speedV();
+    const steps=Math.max(1,Math.ceil(dtm/0.25)); for(let k=0;k<steps;k++) advance(S,dtm/steps);
+    stepScript();
+    if(!ev && recording && S.T>=nextTest){ nextTest=Math.floor(S.T/5)*5+5; request('test'); }
+    /* nucleus traffic */
+    if(S.cons && !S.cons.blocked){ const age=S.T-S.cons.t0;
+      if(age<12 && rnd()<dt*5) spawn('sig', CX+(rnd()-.5)*20, 600, -200-rnd()*60, 26+rnd()*20, 1.3, 120, 656);
+      if(S.cons.delivering && S.Le>0.02 && rnd()<dt*6) spawn('prot', 150+rnd()*30, 650, 200, -10, 1.6, CX+(rnd()-.5)*90, POST_Y+40);
+    }
+  }
+  if(retroT>0){ retroT-=dt; if(rnd()<dt*9) spawn('retro', CX+hw()+22, POST_Y+60, 0, -70, 1.4); }
+  if(noteT>0 && !ev) noteT-=dt*Math.max(1,speedV()/2);
+  camGlow=Math.max(0,camGlow-dt*0.12); endoFlash=Math.max(0,endoFlash-dt*1.2);
+  fuse.forEach(f=>f.t-=dt); fuse=fuse.filter(f=>f.t>0);
+  updateRecs(dt); updateParts(dt);
+  ctx.clearRect(0,0,W,H);
+  line(760,14,760,H-14,C.grid,1);
+  drawScene(ts/1000); drawPlots();
+  const cap=caption(); if(cap!==capLast){ $('now').innerHTML=cap; capLast=cap; }
+  chipT-=dt; if(chipT<=0){ chips(); chipT=0.15; }
+  requestAnimationFrame(frame);
+}
+
+/* ===================== CONTROLS ===================== */
+$('bTest').onclick=()=>request('test');
+$('bTet').onclick=()=>request('tet');
+$('bPair').onclick=()=>request('pair');
+$('bLfs').onclick=()=>request('lfs');
+$('bApv').onclick=e=>{ S.apv=!S.apv; e.currentTarget.setAttribute('aria-pressed',S.apv); };
+$('bAni').onclick=e=>{ S.ani=!S.ani; e.currentTarget.setAttribute('aria-pressed',S.ani); };
+$('bRec').onclick=e=>{ recording=!recording; e.currentTarget.setAttribute('aria-pressed',recording); if(recording) nextTest=Math.ceil(S.T/5)*5; };
+$('bReset').onclick=()=>{ reset(); $('preset').value=''; };
+$('preset').onchange=e=>{ if(e.target.value) runScript(e.target.value); };
+window.__ltp={get S(){return S;}, get points(){return points;}, request, runScript, get ev(){return ev;}};
+reset();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

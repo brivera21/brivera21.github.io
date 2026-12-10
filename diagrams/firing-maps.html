@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Recording a cell: where does it fire?</title>
+<style>
+:root{
+  --text1:#eceae4; --text2:#b4b2a9; --text3:#8a8980;
+  --border3:rgba(255,255,255,0.16); --border2:rgba(255,255,255,0.3);
+  --bg2:#232320; --r:8px;
+}
+*{ box-sizing:border-box; }
+body{ margin:0; padding:1.6rem 1.25rem 2.5rem; background:#151513; color:var(--text1); line-height:1.6;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; }
+.page{ max-width:980px; margin:0 auto; }
+.top{ font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px; }
+.top a{ color:var(--text3); text-decoration:none; }
+a{ color:#7fb2e6; }
+h1{ font-size:24px; font-weight:500; margin:0 0 4px; }
+p.sub{ font-size:15px; color:var(--text2); margin:0 0 1.3rem; max-width:760px; }
+button, select{ font:inherit; font-size:14px; padding:7px 13px; cursor:pointer; background:transparent; color:var(--text1);
+  border:0.5px solid var(--border2); border-radius:var(--r); }
+button:hover{ background:var(--bg2); }
+.layout{ display:flex; flex-wrap:wrap; gap:22px; align-items:flex-start; }
+.picker{ flex:0 0 230px; }
+.picker h2{ font-size:11.5px; font-weight:500; letter-spacing:.08em; text-transform:uppercase; color:var(--text3); margin:14px 0 6px; }
+.picker h2:first-child{ margin-top:0; }
+.picker button{ display:block; width:100%; text-align:left; margin-bottom:6px; }
+.picker button[aria-pressed="true"]{ background:var(--bg2); border-color:#fff; border-width:1px; font-weight:600; }
+.main{ flex:1 1 480px; min-width:320px; }
+canvas#rec{ display:block; width:100%; max-width:520px; height:auto; aspect-ratio:1/1; border-radius:var(--r); border:0.5px solid var(--border2); }
+.row{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; max-width:520px; }
+.seg button[aria-pressed="true"]{ background:var(--bg2); border-color:#fff; }
+.seg button{ font-size:13px; padding:5px 11px; }
+#rectime{ font-size:13px; color:var(--text2); font-variant-numeric:tabular-nums; margin-top:8px; }
+#answer{ margin-top:12px; max-width:520px; font-size:15px; line-height:1.5; padding:10px 14px; border-radius:var(--r);
+  border:0.5px solid var(--border3); background:#1b1b19; min-height:48px; }
+#answer.hidden{ color:var(--text3); }
+section.prose{ max-width:760px; margin-top:1.8rem; padding-top:1.2rem; border-top:0.5px solid var(--border3); }
+section.prose h2{ font-size:17px; font-weight:500; margin:1.2rem 0 4px; }
+section.prose p, section.prose li{ font-size:14.5px; color:var(--text2); }
+.refs p{ font-size:13px; color:var(--text3); padding-left:1.6em; text-indent:-1.6em; margin:0 0 6px; overflow-wrap:anywhere; }
+footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="top"><a href="index.html">← Digital Concepts</a></div>
+<h1>Recording a cell: where does it fire?</h1>
+<p class="sub">A rat forages for 10 minutes in a 1 m room while an electrode records one neuron. Each dot is one spike, placed where the rat was when the cell fired. Pick a cell and watch where its dots land.</p>
+
+<div class="layout">
+  <div class="picker" id="picker" role="group" aria-label="Choose a cell"></div>
+  <div class="main">
+    <canvas id="rec" width="1040" height="1040" role="img" aria-label="Top view of the room. A gray line traces the rat's path and colored dots mark where the selected cell fired."></canvas>
+    <div class="row">
+      <button id="recplay">Pause</button>
+      <button id="recrestart">Start over</button>
+      <label style="font-size:13px; color:var(--text2);">Speed
+        <select id="recspeed"><option value="10">10×</option><option value="30" selected>30×</option><option value="90">90×</option></select>
+      </label>
+      <span class="seg" style="margin-left:auto; display:inline-flex; gap:6px;">
+        <button id="modeDots" aria-pressed="true">Spike dots</button>
+        <button id="modeRate" aria-pressed="false">Firing rate</button>
+      </span>
+    </div>
+    <div id="rectime"></div>
+    <div class="row"><button id="reveal">Show what this cell codes</button></div>
+    <div id="answer" class="hidden" aria-live="polite"></div>
+  </div>
+</div>
+
+<section class="prose">
+  <h2>How to Read the Recording</h2>
+  <p>The gray line is the rat's path. A dot is one spike. With Spike dots you see the raw record. Firing rate divides the spikes by the time the rat spent in each part of the room: brighter means a higher rate, and black means the rat has not been there yet. For head-direction cells the rate is plotted by the direction the rat faces.</p>
+  <h2>What Is Simplified</h2>
+  <ul>
+    <li>Spikes are simulated from each cell's field with random (Poisson) timing. Nothing here is a recording from an animal.</li>
+    <li>One example cell is shown per type. Real populations cover every location, distance, and direction.</li>
+    <li>Head direction is taken from the direction of movement. In an animal it is where the head points.</li>
+  </ul>
+  <h2>References</h2>
+  <div class="refs">
+    <p>Barry, C., Lever, C., Hayman, R., Hartley, T., Burton, S., O'Keefe, J., Jeffery, K., &amp; Burgess, N. (2006). The boundary vector cell model of place cell firing and spatial memory. <i>Reviews in the Neurosciences, 17</i>(1&ndash;2), 71&ndash;97. <a href="https://doi.org/10.1515/REVNEURO.2006.17.1-2.71">https://doi.org/10.1515/REVNEURO.2006.17.1-2.71</a></p>
+    <p>Hafting, T., Fyhn, M., Molden, S., Moser, M.-B., &amp; Moser, E. I. (2005). Microstructure of a spatial map in the entorhinal cortex. <i>Nature, 436</i>, 801&ndash;806. <a href="https://www.nature.com/articles/nature03721">https://www.nature.com/articles/nature03721</a></p>
+    <p>Høydal, Ø. A., Skytøen, E. R., Andersson, S. O., Moser, M.-B., &amp; Moser, E. I. (2019). Object-vector coding in the medial entorhinal cortex. <i>Nature, 568</i>, 400&ndash;404. <a href="https://www.nature.com/articles/s41586-019-1077-7">https://www.nature.com/articles/s41586-019-1077-7</a></p>
+    <p>Lever, C., Burton, S., Jeewajee, A., O'Keefe, J., &amp; Burgess, N. (2009). Boundary vector cells in the subiculum of the hippocampal formation. <i>Journal of Neuroscience, 29</i>(31), 9771&ndash;9777. <a href="https://www.jneurosci.org/content/29/31/9771">https://www.jneurosci.org/content/29/31/9771</a></p>
+    <p>O'Keefe, J., &amp; Dostrovsky, J. (1971). The hippocampus as a spatial map: Preliminary evidence from unit activity in the freely-moving rat. <i>Brain Research, 34</i>(1), 171&ndash;175. <a href="https://pubmed.ncbi.nlm.nih.gov/5124915/">https://pubmed.ncbi.nlm.nih.gov/5124915/</a></p>
+    <p>Taube, J. S., Muller, R. U., &amp; Ranck, J. B. (1990). Head-direction cells recorded from the postsubiculum in freely moving rats. I. Description and quantitative analysis. <i>Journal of Neuroscience, 10</i>(2), 420&ndash;435. <a href="https://www.jneurosci.org/content/10/2/420">https://www.jneurosci.org/content/10/2/420</a></p>
+  </div>
+</section>
+<footer>Companion to <a href="spatial-cells.html">Spatial Navigation</a>. Drawn for PSYCH 238 (Biopsychology), St. Olaf College. Built as a standalone page; nothing is sent anywhere.</footer>
+</div>
+
+<script>
+(function(){
+  /* ---------- the room and the cells' fields (same model as the Spatial Navigation page) ---------- */
+  var col={ place:'#378ADD', grid:'#639922', bvc:'#BA7517', hd:'#7F77DD', ovc:'#D85A30' };
+  var wallC='#8a8980', ratC='#C9C7BD', cueC='#B4B2A9';
+  function d(ax,ay,bx,by){return Math.hypot(ax-bx,ay-by);}
+  function clamp(v){return v<0?0:(v>1?1:v);}
+  function angDiff(a,b){return Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));}
+  function hex2rgba(h,a){var n=parseInt(h.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')';}
+  var keys={x:0.30,y:0.80}, pc={x:keys.x,y:keys.y};
+  var ovf={x:keys.x+0.15,y:keys.y-0.12}, OVR=0.08;
+  var DPREF=0.15, DSIG=0.06; function gauss(x){return Math.exp(-(x*x)/(2*DSIG*DSIG));}
+  var WX0=0.22, WX1=0.70, WALLY=0.40, GR=0.105, lattice=[];
+  (function(){ var sp=0.30, v1=[sp,0], v2=[sp*0.5,sp*0.866];
+    for(var i=-3;i<=3;i++)for(var j=-3;j<=3;j++){ var lx=keys.x+i*v1[0]+j*v2[0], ly=keys.y+i*v1[1]+j*v2[1]; if(lx>0.04&&lx<0.96&&ly>0.04&&ly<0.96) lattice.push({x:lx,y:ly}); } })();
+  function firing(r,hd){
+    var best=0; for(var i=0;i<lattice.length;i++){ var t=clamp(1-d(r.x,r.y,lattice[i].x,lattice[i].y)/GR); if(t>best)best=t; }
+    var bSe=gauss((1-r.y)-DPREF), bNe=gauss(r.y-DPREF), bE=gauss((1-r.x)-DPREF), bW=gauss(r.x-DPREF), bSw=0, bNw=0;
+    if(r.x>WX0 && r.x<WX1){ if(r.y<WALLY) bSw=gauss((WALLY-r.y)-DPREF); else bNw=gauss((r.y-WALLY)-DPREF); }
+    return { place:clamp(1-d(r.x,r.y,pc.x,pc.y)/0.15), grid:best, ovc:clamp(1-d(r.x,r.y,ovf.x,ovf.y)/OVR),
+      bS:Math.max(bSe,bSw), bN:Math.max(bNe,bNw), bE:bE, bW:bW,
+      hde:clamp(1-angDiff(hd,0)/0.8), hdw:clamp(1-angDiff(hd,Math.PI)/0.8), hdn:clamp(1-angDiff(hd,-Math.PI/2)/0.8), hds:clamp(1-angDiff(hd,Math.PI/2)/0.8) };
+  }
+
+  /* ---------- cells, listed by name only ---------- */
+  var cells=[
+    {id:'place', name:'Place cell', group:'Hippocampus', c:col.place, peak:12,
+      cap:'<b>Place cell.</b> The dots pile up in one part of the room. That area is its place field: the cell fires when the rat is there and stays nearly silent elsewhere.'},
+    {id:'grid', name:'Grid cell', group:'Medial entorhinal cortex', c:col.grid, peak:12,
+      cap:'<b>Grid cell.</b> One cell, many fields. They repeat on a triangular grid about 30 cm apart and cover the whole room.'},
+    {id:'ovc', name:'Object vector cell', group:'Medial entorhinal cortex', c:col.ovc, peak:22,
+      cap:'<b>Object vector cell.</b> One field at a fixed distance and direction from the key, here up and to the right of it. Move the object and the field moves with it.'},
+    {id:'bS', name:'Boundary cell A', group:'Subiculum', c:col.bvc, peak:10,
+      cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the south. The inner wall counts too, so there is a second band of dots just above it.'},
+    {id:'bN', name:'Boundary cell B', group:'Subiculum', c:col.bvc, peak:10,
+      cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the north: one band below the top wall and one below the inner wall.'},
+    {id:'bE', name:'Boundary cell C', group:'Subiculum', c:col.bvc, peak:10,
+      cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the east.'},
+    {id:'bW', name:'Boundary cell D', group:'Subiculum', c:col.bvc, peak:10,
+      cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the west.'},
+    {id:'hdn', name:'Head-direction cell A', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
+      cap:'<b>Head-direction cell.</b> Dots all over the room, wherever the rat happened to be facing north. It codes direction, not place. Switch to Firing rate to see its tuning.'},
+    {id:'hde', name:'Head-direction cell B', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
+      cap:'<b>Head-direction cell.</b> It fires at any place in the room when the rat faces east.'},
+    {id:'hds', name:'Head-direction cell C', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
+      cap:'<b>Head-direction cell.</b> It fires at any place in the room when the rat faces south.'},
+    {id:'hdw', name:'Head-direction cell D', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
+      cap:'<b>Head-direction cell.</b> It fires at any place in the room when the rat faces west.'}
+  ];
+  var picker=document.getElementById('picker'), lastGroup='';
+  var typeHead={place:'Place cells', grid:'Grid cells', ovc:'Object vector cells', bS:'Boundary cells', hdn:'Head-direction cells'};
+  cells.forEach(function(c){
+    if(typeHead[c.id]){ var h=document.createElement('h2'); h.textContent=typeHead[c.id]; picker.appendChild(h); }
+    var b=document.createElement('button'); b.type='button'; b.textContent=c.name; b.setAttribute('aria-pressed','false');
+    b.onclick=function(){ select(c.id); }; picker.appendChild(b); c.btn=b;
+  });
+
+  /* ---------- recording ---------- */
+  var rc=document.getElementById('rec'), rx=rc.getContext('2d'); rx.scale(2,2);
+  var A=520, ap=20, ai=A-2*ap; function RX(x){return ap+x*ai;} function RY(y){return ap+y*ai;}
+  var NB=24, ND=36, DT=0.02, SESSION=600, BG=0.3;
+  var pathLayer=document.createElement('canvas'); pathLayer.width=pathLayer.height=1040; var px=pathLayer.getContext('2d'); px.scale(2,2);
+  cells.forEach(function(c){ c.layer=document.createElement('canvas'); c.layer.width=c.layer.height=1040; c.lx=c.layer.getContext('2d'); c.lx.scale(2,2); });
+  var occ, occD, T, pos, th, sel='place', playing=true, done=false, mode='dots', revealed=false;
+  function resetRec(){ occ=new Float32Array(NB*NB); occD=new Float32Array(ND); T=0; done=false; pos={x:0.85,y:0.15}; th=Math.PI*0.75; px.clearRect(0,0,A,A);
+    cells.forEach(function(c){ c.sp=new Float32Array(NB*NB); c.spD=new Float32Array(ND); c.n=0; c.lx.clearRect(0,0,A,A); }); }
+  function gaussR(){ return Math.sqrt(-2*Math.log(Math.random()+1e-12))*Math.cos(6.2832*Math.random()); }
+  function blocked(x0,y0,x1,y1){ if(x1<0.03||x1>0.97||y1<0.03||y1>0.97) return true; var m=0.03;
+    if(x1>WX0-m && x1<WX1+m && Math.abs(y1-WALLY)<m) return true;
+    if((y0-WALLY)*(y1-WALLY)<0){ var xc=x0+(x1-x0)*(WALLY-y0)/(y1-y0); if(xc>WX0-m && xc<WX1+m) return true; }
+    return false; }
+  function step(){
+    th+=gaussR()*0.22; var v=0.25*DT, nx=pos.x+Math.cos(th)*v, ny=pos.y+Math.sin(th)*v, tries=0;
+    while(blocked(pos.x,pos.y,nx,ny) && tries<8){ th+=(Math.random()<0.5?-1:1)*(0.6+Math.random()*1.2); nx=pos.x+Math.cos(th)*v; ny=pos.y+Math.sin(th)*v; tries++; }
+    if(tries<8){ px.strokeStyle='rgba(255,255,255,0.22)'; px.lineWidth=0.7; px.beginPath(); px.moveTo(RX(pos.x),RY(pos.y)); px.lineTo(RX(nx),RY(ny)); px.stroke(); pos.x=nx; pos.y=ny; }
+    var hd=Math.atan2(Math.sin(th),Math.cos(th));
+    var bi=Math.min(NB-1,Math.floor(pos.y*NB))*NB+Math.min(NB-1,Math.floor(pos.x*NB)), di=Math.floor(((hd+Math.PI)/(2*Math.PI))*ND)%ND;
+    occ[bi]+=DT; occD[di]+=DT;
+    var F=firing(pos,hd);
+    for(var k=0;k<cells.length;k++){ var c=cells[k];
+      if(Math.random()<(BG+c.peak*F[c.id])*DT){ c.sp[bi]++; c.spD[di]++; c.n++;
+        c.lx.fillStyle=c.c; c.lx.globalAlpha=0.85; c.lx.beginPath(); c.lx.arc(RX(pos.x),RY(pos.y),2.1,0,7); c.lx.fill(); } }
+    T+=DT;
+  }
+  function smooth(a){ var o=new Float32Array(NB*NB), w=[1,2,1];
+    for(var y=0;y<NB;y++)for(var x=0;x<NB;x++){ var s=0; for(var j=-1;j<=1;j++)for(var i=-1;i<=1;i++){ var yy=y+j,xx=x+i; if(yy<0||yy>=NB||xx<0||xx>=NB)continue; s+=a[yy*NB+xx]*w[j+1]*w[i+1]; } o[y*NB+x]=s; }
+    return o; }
+  var peakTxt='';
+  function drawRate(c){
+    if(c.polar){ var cx=A/2, cy=A/2, R=ai*0.40, mx=0, r=[];
+      for(var i=0;i<ND;i++){ var o=occD[(i+ND-1)%ND]+occD[i]+occD[(i+1)%ND], s=c.spD[(i+ND-1)%ND]+c.spD[i]+c.spD[(i+1)%ND]; r[i]=o>0.5?s/o:0; if(r[i]>mx)mx=r[i]; }
+      rx.strokeStyle='rgba(255,255,255,0.2)'; rx.lineWidth=1; rx.beginPath(); rx.arc(cx,cy,R,0,7); rx.stroke(); rx.beginPath(); rx.arc(cx,cy,R/2,0,7); rx.stroke();
+      rx.beginPath(); rx.moveTo(cx-R,cy); rx.lineTo(cx+R,cy); rx.moveTo(cx,cy-R); rx.lineTo(cx,cy+R); rx.stroke();
+      rx.fillStyle='rgba(255,255,255,0.65)'; rx.font='14px sans-serif'; rx.textAlign='center'; rx.textBaseline='middle';
+      rx.fillText('N',cx,cy-R-14); rx.fillText('S',cx,cy+R+14); rx.fillText('E',cx+R+14,cy); rx.fillText('W',cx-R-14,cy);
+      if(mx>0){ rx.beginPath(); for(var k=0;k<=ND;k++){ var ii=k%ND, ang=-Math.PI+(ii+0.5)/ND*2*Math.PI, rr=R*r[ii]/Math.max(mx,2); var x=cx+Math.cos(ang)*rr, y=cy+Math.sin(ang)*rr; k?rx.lineTo(x,y):rx.moveTo(x,y); }
+        rx.closePath(); rx.fillStyle=hex2rgba(c.c,0.45); rx.fill(); rx.strokeStyle=c.c; rx.lineWidth=2; rx.stroke(); }
+      rx.textBaseline='alphabetic'; rx.textAlign='left'; rx.fillStyle='rgba(255,255,255,0.6)'; rx.font='13px sans-serif'; rx.fillText('firing rate by the direction the rat faces',ap,ap+4);
+      peakTxt='peak '+Math.round(mx)+' Hz'; return; }
+    var so=smooth(occ), ss=smooth(c.sp), mxr=0, rate=new Float32Array(NB*NB);
+    for(var b=0;b<NB*NB;b++){ rate[b]=so[b]>0.6?ss[b]/so[b]:-1; if(rate[b]>mxr)mxr=rate[b]; }
+    var cs=ai/NB, den=Math.max(mxr,2), n=parseInt(c.c.slice(1),16), cr=n>>16&255, cg=n>>8&255, cb=n&255;
+    rx.fillStyle='#0c0c0b'; rx.fillRect(ap,ap,ai,ai);
+    for(var yy=0;yy<NB;yy++)for(var xx=0;xx<NB;xx++){ var v=rate[yy*NB+xx]; if(v<0)continue; var t=Math.pow(Math.min(1,v/den),0.8), hi=Math.max(0,(t-0.75)/0.25);
+      rx.fillStyle='rgb('+Math.round(34+(cr-34)*t+(255-cr)*hi*0.55)+','+Math.round(34+(cg-34)*t+(255-cg)*hi*0.55)+','+Math.round(38+(cb-38)*t+(255-cb)*hi*0.55)+')';
+      rx.fillRect(ap+xx*cs,ap+yy*cs,cs+0.5,cs+0.5); }
+    peakTxt='peak '+Math.round(mxr)+' Hz';
+  }
+  function fmt(s){ var m=Math.floor(s/60), r=Math.floor(s%60); return m+':'+(r<10?'0':'')+r; }
+  function cur(){ return cells.find(function(c){return c.id===sel;}); }
+  function showAnswer(){ var a=document.getElementById('answer'), c=cur();
+    if(revealed){ a.className=''; a.innerHTML=c.cap+' <span style="color:var(--text3);">Recorded in the '+c.group.toLowerCase()+'.</span>'; document.getElementById('reveal').textContent='Hide'; }
+    else { a.className='hidden'; a.textContent='Watch the dots first. What makes this cell fire?'; document.getElementById('reveal').textContent='Show what this cell codes'; } }
+  function select(id){ sel=id; revealed=false; cells.forEach(function(c){ c.btn.setAttribute('aria-pressed',c.id===id); }); showAnswer(); }
+  function setMode(m){ mode=m; document.getElementById('modeDots').setAttribute('aria-pressed',m==='dots'); document.getElementById('modeRate').setAttribute('aria-pressed',m==='rate'); }
+  function draw(){
+    var c=cur(); rx.clearRect(0,0,A,A);
+    var polarView = mode==='rate' && c.polar;
+    if(mode==='rate'){ drawRate(c); }
+    else { rx.fillStyle='rgba(255,255,255,0.03)'; rx.fillRect(ap,ap,ai,ai); rx.drawImage(pathLayer,0,0,A,A); rx.drawImage(c.layer,0,0,A,A); }
+    if(!polarView){
+      rx.strokeStyle='rgba(255,255,255,0.35)'; rx.lineWidth=1; rx.strokeRect(ap,ap,ai,ai);
+      rx.fillStyle=cueC; rx.fillRect(RX(0.40),ap-5,RX(0.60)-RX(0.40),10);
+      rx.strokeStyle=wallC; rx.lineWidth=7; rx.lineCap='round'; rx.beginPath(); rx.moveTo(RX(WX0),RY(WALLY)); rx.lineTo(RX(WX1),RY(WALLY)); rx.stroke();
+      rx.save(); rx.translate(RX(keys.x),RY(keys.y)); rx.rotate(-0.55); rx.scale(1.4,1.4); rx.strokeStyle=col.ovc; rx.lineWidth=2.2; rx.lineCap='round';
+      rx.beginPath(); rx.arc(-7,0,4,0,7); rx.stroke(); rx.beginPath(); rx.moveTo(-3,0); rx.lineTo(10,0); rx.moveTo(6,0); rx.lineTo(6,4); rx.moveTo(10,0); rx.lineTo(10,3); rx.stroke(); rx.restore();
+      if(!done && mode==='dots'){ rx.save(); rx.translate(RX(pos.x),RY(pos.y)); rx.rotate(th); rx.scale(1.4,1.4); rx.fillStyle=ratC; rx.strokeStyle=ratC; rx.lineWidth=1.4;
+        rx.beginPath(); rx.moveTo(-8,0); rx.quadraticCurveTo(-15,-4,-19,1); rx.stroke(); rx.beginPath(); rx.ellipse(0,0,8.5,5.4,0,0,7); rx.fill(); rx.beginPath(); rx.arc(8,0,4.1,0,7); rx.fill(); rx.restore(); }
+      rx.strokeStyle='rgba(255,255,255,0.5)'; rx.lineWidth=1.5; rx.beginPath(); rx.moveTo(RX(0.04),RY(1)+10); rx.lineTo(RX(0.24),RY(1)+10); rx.stroke();
+      rx.fillStyle='rgba(255,255,255,0.6)'; rx.font='12px sans-serif'; rx.textAlign='left'; rx.fillText('20 cm',RX(0.26),RY(1)+14);
+    }
+    document.getElementById('rectime').textContent='recording '+fmt(Math.min(T,SESSION))+' of 10:00 · '+c.n+' spikes'+(mode==='rate'?' · '+peakTxt:'');
+  }
+  var last=null, acc=0;
+  function frame(ts){ if(last==null)last=ts; var dt=Math.min(50,ts-last)/1000; last=ts;
+    if(playing && !done){ acc+=dt*parseFloat(document.getElementById('recspeed').value); var n=Math.min(600,Math.floor(acc/DT)); acc-=n*DT;
+      for(var i=0;i<n && T<SESSION;i++) step();
+      if(T>=SESSION){ done=true; document.getElementById('recplay').textContent='Finished'; } }
+    draw(); requestAnimationFrame(frame); }
+  document.getElementById('recplay').onclick=function(){ if(done)return; playing=!playing; this.textContent=playing?'Pause':'Play'; };
+  document.getElementById('recrestart').onclick=function(){ resetRec(); playing=true; document.getElementById('recplay').textContent='Pause'; };
+  document.getElementById('modeDots').onclick=function(){ setMode('dots'); };
+  document.getElementById('modeRate').onclick=function(){ setMode('rate'); };
+  document.getElementById('reveal').onclick=function(){ revealed=!revealed; showAnswer(); };
+  resetRec(); select('place');
+  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){ while(T<SESSION) step(); done=true; document.getElementById('recplay').textContent='Finished'; }
+  window.__rec={cells:cells, select:select, runAll:function(){ while(T<SESSION) step(); }};
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
