@@ -53,19 +53,19 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   <div class="picker" id="picker" role="group" aria-label="Choose a cell"></div>
   <div class="main">
     <div class="row" style="margin-top:0; margin-bottom:10px;">
-      <button id="recplay">Pause</button>
+      <button id="recplay" style="background:#2f6fb5; border-color:#2f6fb5; color:#fff; font-weight:600;">Start</button>
       <button id="recrestart">Start over</button>
       <label style="font-size:13px; color:var(--text2);">Speed
         <select id="recspeed"><option value="10">10×</option><option value="30" selected>30×</option><option value="90">90×</option></select>
       </label>
-      <span class="seg" style="margin-left:auto; display:inline-flex; gap:6px;">
+      <span class="seg" id="modeseg" style="margin-left:auto; display:inline-flex; gap:6px;">
         <button id="modeDots" aria-pressed="true">Spike dots</button>
         <button id="modeRate" aria-pressed="false">Firing rate</button>
       </span>
     </div>
     <canvas id="rec" width="1040" height="1040" role="img" aria-label="Top view of the room. A gray line traces the rat's path and colored dots mark where the selected cell fired."></canvas>
     <div id="rectime"></div>
-    <div class="row"><button id="reveal">Show what this cell codes</button></div>
+    <div class="row" id="revealrow"><button id="reveal">Show what this cell codes</button></div>
     <div id="answer" class="hidden" aria-live="polite"></div>
   </div>
 </div>
@@ -143,6 +143,8 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   ];
   var picker=document.getElementById('picker'), lastGroup='';
   var typeHead={place:'Place cells', grid:'Grid cells', ovc:'Object vector cells', bS:'Boundary cells', hdn:'Head-direction cells'};
+  var hRat=document.createElement('h2'); hRat.textContent='The rat'; picker.appendChild(hRat);
+  var ratBtn=document.createElement('button'); ratBtn.type='button'; ratBtn.textContent='Path only, no cell'; ratBtn.setAttribute('aria-pressed','true'); ratBtn.onclick=function(){ select(null); }; picker.appendChild(ratBtn);
   cells.forEach(function(c){
     if(typeHead[c.id]){ var h=document.createElement('h2'); h.textContent=typeHead[c.id]; picker.appendChild(h); }
     var b=document.createElement('button'); b.type='button'; b.textContent=c.name; b.setAttribute('aria-pressed','false');
@@ -155,7 +157,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   var NB=24, ND=36, DT=0.02, SESSION=600, BG=0.3;
   var pathLayer=document.createElement('canvas'); pathLayer.width=pathLayer.height=1040; var px=pathLayer.getContext('2d'); px.scale(2,2);
   cells.forEach(function(c){ c.layer=document.createElement('canvas'); c.layer.width=c.layer.height=1040; c.lx=c.layer.getContext('2d'); c.lx.scale(2,2); });
-  var occ, occD, T, pos, th, sel='place', playing=true, done=false, mode='dots', revealed=false;
+  var occ, occD, T, pos, th, sel=null, playing=false, done=false, mode='dots', revealed=false;
   function resetRec(){ occ=new Float32Array(NB*NB); occD=new Float32Array(ND); T=0; done=false; pos={x:0.85,y:0.15}; th=Math.PI*0.75; px.clearRect(0,0,A,A);
     cells.forEach(function(c){ c.sp=new Float32Array(NB*NB); c.spD=new Float32Array(ND); c.n=0; c.lx.clearRect(0,0,A,A); }); }
   function gaussR(){ return Math.sqrt(-2*Math.log(Math.random()+1e-12))*Math.cos(6.2832*Math.random()); }
@@ -203,27 +205,29 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   function fmt(s){ var m=Math.floor(s/60), r=Math.floor(s%60); return m+':'+(r<10?'0':'')+r; }
   function cur(){ return cells.find(function(c){return c.id===sel;}); }
   function showAnswer(){ var a=document.getElementById('answer'), c=cur();
+    document.getElementById('revealrow').style.display = c?'':'none'; document.getElementById('modeseg').style.visibility = c?'visible':'hidden';
+    if(!c){ a.className='hidden'; a.textContent=''; return; }
     if(revealed){ a.className=''; a.innerHTML=c.cap+' <span style="color:var(--text3);">Recorded in the '+c.group.toLowerCase()+'.</span>'; document.getElementById('reveal').textContent='Hide'; }
     else { a.className='hidden'; a.textContent=''; document.getElementById('reveal').textContent='Show what this cell codes'; } }
-  function select(id){ sel=id; revealed=false; cells.forEach(function(c){ c.btn.setAttribute('aria-pressed',c.id===id); }); showAnswer(); }
+  function select(id){ sel=id; revealed=false; ratBtn.setAttribute('aria-pressed',id===null); cells.forEach(function(c){ c.btn.setAttribute('aria-pressed',c.id===id); }); showAnswer(); }
   function setMode(m){ mode=m; document.getElementById('modeDots').setAttribute('aria-pressed',m==='dots'); document.getElementById('modeRate').setAttribute('aria-pressed',m==='rate'); }
   function draw(){
     var c=cur(); rx.clearRect(0,0,A,A);
-    var polarView = mode==='rate' && c.polar;
-    if(mode==='rate'){ drawRate(c); }
-    else { rx.fillStyle='rgba(255,255,255,0.03)'; rx.fillRect(ap,ap,ai,ai); rx.drawImage(pathLayer,0,0,A,A); rx.drawImage(c.layer,0,0,A,A); }
+    var rateView = c && mode==='rate', polarView = rateView && c.polar;
+    if(rateView){ drawRate(c); }
+    else { rx.fillStyle='rgba(255,255,255,0.03)'; rx.fillRect(ap,ap,ai,ai); rx.drawImage(pathLayer,0,0,A,A); if(c) rx.drawImage(c.layer,0,0,A,A); }
     if(!polarView){
       rx.strokeStyle='rgba(255,255,255,0.35)'; rx.lineWidth=1; rx.strokeRect(ap,ap,ai,ai);
       rx.fillStyle=cueC; rx.fillRect(RX(0.40),ap-5,RX(0.60)-RX(0.40),10);
       rx.strokeStyle=wallC; rx.lineWidth=7; rx.lineCap='round'; rx.beginPath(); rx.moveTo(RX(WX0),RY(WALLY)); rx.lineTo(RX(WX1),RY(WALLY)); rx.stroke();
-      rx.save(); rx.translate(RX(keys.x),RY(keys.y)); rx.rotate(-0.55); rx.scale(1.4,1.4); rx.strokeStyle=col.ovc; rx.lineWidth=2.2; rx.lineCap='round';
+      rx.save(); rx.translate(RX(keys.x),RY(keys.y)); rx.rotate(-0.55); rx.scale(1.4,1.4); rx.strokeStyle='#d8d6cf'; rx.lineWidth=2.2; rx.lineCap='round';
       rx.beginPath(); rx.arc(-7,0,4,0,7); rx.stroke(); rx.beginPath(); rx.moveTo(-3,0); rx.lineTo(10,0); rx.moveTo(6,0); rx.lineTo(6,4); rx.moveTo(10,0); rx.lineTo(10,3); rx.stroke(); rx.restore();
-      if(!done && mode==='dots'){ rx.save(); rx.translate(RX(pos.x),RY(pos.y)); rx.rotate(th); rx.scale(1.4,1.4); rx.fillStyle=ratC; rx.strokeStyle=ratC; rx.lineWidth=1.4;
+      if(!done && !rateView){ rx.save(); rx.translate(RX(pos.x),RY(pos.y)); rx.rotate(th); rx.scale(1.4,1.4); rx.fillStyle=ratC; rx.strokeStyle=ratC; rx.lineWidth=1.4;
         rx.beginPath(); rx.moveTo(-8,0); rx.quadraticCurveTo(-15,-4,-19,1); rx.stroke(); rx.beginPath(); rx.ellipse(0,0,8.5,5.4,0,0,7); rx.fill(); rx.beginPath(); rx.arc(8,0,4.1,0,7); rx.fill(); rx.restore(); }
       rx.strokeStyle='rgba(255,255,255,0.5)'; rx.lineWidth=1.5; rx.beginPath(); rx.moveTo(RX(0.04),RY(1)+10); rx.lineTo(RX(0.24),RY(1)+10); rx.stroke();
       rx.fillStyle='rgba(255,255,255,0.6)'; rx.font='12px sans-serif'; rx.textAlign='left'; rx.fillText('20 cm',RX(0.26),RY(1)+14);
     }
-    document.getElementById('rectime').textContent='recording '+fmt(Math.min(T,SESSION))+' of 10:00 · '+c.n+' spikes'+(mode==='rate'?' · '+peakTxt:'');
+    document.getElementById('rectime').textContent='recording '+fmt(Math.min(T,SESSION))+' of 10:00'+(c?' · '+c.n+' spikes'+(mode==='rate'?' · '+peakTxt:''):'');
   }
   var last=null, acc=0;
   function frame(ts){ if(last==null)last=ts; var dt=Math.min(50,ts-last)/1000; last=ts;
@@ -231,13 +235,15 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
       for(var i=0;i<n && T<SESSION;i++) step();
       if(T>=SESSION){ done=true; document.getElementById('recplay').textContent='Finished'; } }
     draw(); requestAnimationFrame(frame); }
-  document.getElementById('recplay').onclick=function(){ if(done)return; playing=!playing; this.textContent=playing?'Pause':'Play'; };
-  document.getElementById('recrestart').onclick=function(){ resetRec(); playing=true; document.getElementById('recplay').textContent='Pause'; };
+  var reducedMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById('recplay').onclick=function(){ if(done)return;
+    if(reducedMotion){ while(T<SESSION) step(); done=true; this.textContent='Finished'; return; }
+    playing=!playing; this.textContent=playing?'Pause':(T>0?'Resume':'Start'); };
+  document.getElementById('recrestart').onclick=function(){ resetRec(); playing=false; document.getElementById('recplay').textContent='Start'; };
   document.getElementById('modeDots').onclick=function(){ setMode('dots'); };
   document.getElementById('modeRate').onclick=function(){ setMode('rate'); };
   document.getElementById('reveal').onclick=function(){ revealed=!revealed; showAnswer(); };
-  resetRec(); select('place');
-  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){ while(T<SESSION) step(); done=true; document.getElementById('recplay').textContent='Finished'; }
+  resetRec(); select(null);
   window.__rec={cells:cells, select:select, runAll:function(){ while(T<SESSION) step(); }};
   requestAnimationFrame(frame);
 })();
