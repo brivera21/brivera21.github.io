@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Recording a cell: where does it fire?</title>
+<title>Spatial Navigation: Reading the Cells</title>
 <style>
 :root{
   --text1:#eceae4; --text2:#b4b2a9; --text3:#8a8980;
@@ -17,7 +17,7 @@ body{ margin:0; padding:1.6rem 1.25rem 2.5rem; background:#151513; color:var(--t
 .top{ font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px; }
 .top a{ color:var(--text3); text-decoration:none; }
 a{ color:#7fb2e6; }
-h1{ font-size:24px; font-weight:500; margin:0 0 4px; }
+h1{ font-size:24px; font-weight:500; margin:0 0 1.2rem; }
 p.sub{ font-size:15px; color:var(--text2); margin:0 0 1.3rem; max-width:760px; }
 button, select{ font:inherit; font-size:14px; padding:7px 13px; cursor:pointer; background:transparent; color:var(--text1);
   border:0.5px solid var(--border2); border-radius:var(--r); }
@@ -36,7 +36,7 @@ canvas#rec{ display:block; width:100%; max-width:520px; height:auto; aspect-rati
 #rectime{ font-size:13px; color:var(--text2); font-variant-numeric:tabular-nums; margin-top:8px; }
 #answer{ margin-top:12px; max-width:520px; font-size:15px; line-height:1.5; padding:10px 14px; border-radius:var(--r);
   border:0.5px solid var(--border3); background:#1b1b19; min-height:48px; }
-#answer.hidden{ color:var(--text3); }
+#answer.hidden{ display:none; }
 section.prose{ max-width:760px; margin-top:1.8rem; padding-top:1.2rem; border-top:0.5px solid var(--border3); }
 section.prose h2{ font-size:17px; font-weight:500; margin:1.2rem 0 4px; }
 section.prose p, section.prose li{ font-size:14.5px; color:var(--text2); }
@@ -47,14 +47,12 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
 <body>
 <div class="page">
 <div class="top"><a href="index.html">← Digital Concepts</a></div>
-<h1>Recording a cell: where does it fire?</h1>
-<p class="sub">A rat forages for 10 minutes in a 1 m room while an electrode records one neuron. Each dot is one spike, placed where the rat was when the cell fired. Pick a cell and watch where its dots land.</p>
+<h1>Spatial Navigation: Reading the Cells</h1>
 
 <div class="layout">
   <div class="picker" id="picker" role="group" aria-label="Choose a cell"></div>
   <div class="main">
-    <canvas id="rec" width="1040" height="1040" role="img" aria-label="Top view of the room. A gray line traces the rat's path and colored dots mark where the selected cell fired."></canvas>
-    <div class="row">
+    <div class="row" style="margin-top:0; margin-bottom:10px;">
       <button id="recplay">Pause</button>
       <button id="recrestart">Start over</button>
       <label style="font-size:13px; color:var(--text2);">Speed
@@ -65,6 +63,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
         <button id="modeRate" aria-pressed="false">Firing rate</button>
       </span>
     </div>
+    <canvas id="rec" width="1040" height="1040" role="img" aria-label="Top view of the room. A gray line traces the rat's path and colored dots mark where the selected cell fired."></canvas>
     <div id="rectime"></div>
     <div class="row"><button id="reveal">Show what this cell codes</button></div>
     <div id="answer" class="hidden" aria-live="polite"></div>
@@ -125,13 +124,13 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
       cap:'<b>Grid cell.</b> One cell, many fields. They repeat on a triangular grid about 30 cm apart and cover the whole room.'},
     {id:'ovc', name:'Object vector cell', group:'Medial entorhinal cortex', c:col.ovc, peak:22,
       cap:'<b>Object vector cell.</b> One field at a fixed distance and direction from the key, here up and to the right of it. Move the object and the field moves with it.'},
-    {id:'bS', name:'Boundary cell A', group:'Subiculum', c:col.bvc, peak:10,
+    {id:'bS', name:'Boundary cell A', group:'Subiculum', c:'#F6CF86', peak:10,
       cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the south. The inner wall counts too, so there is a second band of dots just above it.'},
-    {id:'bN', name:'Boundary cell B', group:'Subiculum', c:col.bvc, peak:10,
+    {id:'bN', name:'Boundary cell B', group:'Subiculum', c:'#E8A83F', peak:10,
       cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the north: one band below the top wall and one below the inner wall.'},
-    {id:'bE', name:'Boundary cell C', group:'Subiculum', c:col.bvc, peak:10,
+    {id:'bE', name:'Boundary cell C', group:'Subiculum', c:'#CF851C', peak:10,
       cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the east.'},
-    {id:'bW', name:'Boundary cell D', group:'Subiculum', c:col.bvc, peak:10,
+    {id:'bW', name:'Boundary cell D', group:'Subiculum', c:'#A8650F', peak:10,
       cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the west.'},
     {id:'hdn', name:'Head-direction cell A', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
       cap:'<b>Head-direction cell.</b> Dots all over the room, wherever the rat happened to be facing north. It codes direction, not place. Switch to Firing rate to see its tuning.'},
@@ -205,7 +204,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   function cur(){ return cells.find(function(c){return c.id===sel;}); }
   function showAnswer(){ var a=document.getElementById('answer'), c=cur();
     if(revealed){ a.className=''; a.innerHTML=c.cap+' <span style="color:var(--text3);">Recorded in the '+c.group.toLowerCase()+'.</span>'; document.getElementById('reveal').textContent='Hide'; }
-    else { a.className='hidden'; a.textContent='Watch the dots first. What makes this cell fire?'; document.getElementById('reveal').textContent='Show what this cell codes'; } }
+    else { a.className='hidden'; a.textContent=''; document.getElementById('reveal').textContent='Show what this cell codes'; } }
   function select(id){ sel=id; revealed=false; cells.forEach(function(c){ c.btn.setAttribute('aria-pressed',c.id===id); }); showAnswer(); }
   function setMode(m){ mode=m; document.getElementById('modeDots').setAttribute('aria-pressed',m==='dots'); document.getElementById('modeRate').setAttribute('aria-pressed',m==='rate'); }
   function draw(){
