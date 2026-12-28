@@ -27,6 +27,8 @@ button:hover{ background:var(--bg2); }
 .picker h2{ font-size:11.5px; font-weight:500; letter-spacing:.08em; text-transform:uppercase; color:var(--text3); margin:14px 0 6px; }
 .picker h2:first-child{ margin-top:0; }
 .picker button{ display:block; width:100%; text-align:left; margin-bottom:6px; }
+.picker .squares{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:6px; }
+.picker .squares button{ margin:0; padding:0; aspect-ratio:1/1; text-align:center; font-size:17px; font-weight:600; }
 .picker button[aria-pressed="true"]{ background:var(--bg2); border-color:#fff; border-width:1px; font-weight:600; }
 .main{ flex:1 1 480px; min-width:320px; }
 canvas#rec{ display:block; width:100%; max-width:520px; height:auto; aspect-ratio:1/1; border-radius:var(--r); border:0.5px solid var(--border2); }
@@ -88,6 +90,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
     <p>Høydal, Ø. A., Skytøen, E. R., Andersson, S. O., Moser, M.-B., &amp; Moser, E. I. (2019). Object-vector coding in the medial entorhinal cortex. <i>Nature, 568</i>, 400&ndash;404. <a href="https://www.nature.com/articles/s41586-019-1077-7">https://www.nature.com/articles/s41586-019-1077-7</a></p>
     <p>Lever, C., Burton, S., Jeewajee, A., O'Keefe, J., &amp; Burgess, N. (2009). Boundary vector cells in the subiculum of the hippocampal formation. <i>Journal of Neuroscience, 29</i>(31), 9771&ndash;9777. <a href="https://www.jneurosci.org/content/29/31/9771">https://www.jneurosci.org/content/29/31/9771</a></p>
     <p>O'Keefe, J., &amp; Dostrovsky, J. (1971). The hippocampus as a spatial map: Preliminary evidence from unit activity in the freely-moving rat. <i>Brain Research, 34</i>(1), 171&ndash;175. <a href="https://pubmed.ncbi.nlm.nih.gov/5124915/">https://pubmed.ncbi.nlm.nih.gov/5124915/</a></p>
+    <p>Stensola, H., Stensola, T., Solstad, T., Frøland, K., Moser, M.-B., &amp; Moser, E. I. (2012). The entorhinal grid map is discretized. <i>Nature, 492</i>(7427), 72&ndash;78. <a href="https://doi.org/10.1038/nature11649">https://doi.org/10.1038/nature11649</a></p>
     <p>Taube, J. S., Muller, R. U., &amp; Ranck, J. B. (1990). Head-direction cells recorded from the postsubiculum in freely moving rats. I. Description and quantitative analysis. <i>Journal of Neuroscience, 10</i>(2), 420&ndash;435. <a href="https://www.jneurosci.org/content/10/2/420">https://www.jneurosci.org/content/10/2/420</a></p>
   </div>
 </section>
@@ -103,27 +106,44 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   function clamp(v){return v<0?0:(v>1?1:v);}
   function angDiff(a,b){return Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));}
   function hex2rgba(h,a){var n=parseInt(h.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')';}
-  var keys={x:0.30,y:0.80}, pc={x:0.72,y:0.70}, OBJH=0.04;   // keys = the object: a Duplo tower with an 8 x 8 cm base, seen from above (Andersson et al. 2021)
+  var keys={x:0.30,y:0.80}, pcs={pA:{x:0.72,y:0.70}, pB:{x:0.24,y:0.20}, pC:{x:0.78,y:0.20}, pD:{x:0.20,y:0.56}}, OBJH=0.04;   // keys = the object: a Duplo tower with an 8 x 8 cm base, seen from above (Andersson et al. 2021)
   var ovf={x:keys.x+0.15,y:keys.y-0.12}, OVR=0.08;
   var DPREF=0.15, DSIG=0.06; function gauss(x){return Math.exp(-(x*x)/(2*DSIG*DSIG));}
-  var WX0=0.22, WX1=0.70, WALLY=0.40, GR=0.105, lattice=[];
-  (function(){ var sp=0.30, v1=[sp,0], v2=[sp*0.5,sp*0.866];
-    for(var i=-3;i<=3;i++)for(var j=-3;j<=3;j++){ var lx=keys.x+i*v1[0]+j*v2[0], ly=keys.y+i*v1[1]+j*v2[1]; if(lx>0.04&&lx<0.96&&ly>0.04&&ly<0.96) lattice.push({x:lx,y:ly}); } })();
+  var WX0=0.22, WX1=0.70, WALLY=0.40;
+  // grid cells: A and B share spacing and orientation (one module) and differ in phase; C and D belong to a second module with larger spacing and a different orientation
+  function makeGrid(sp,rot,ox,oy){ var pts=[], c=Math.cos(rot), s2=Math.sin(rot), v1=[sp*c,sp*s2], v2=[sp*(0.5*c-0.866*s2), sp*(0.5*s2+0.866*c)];
+    for(var i=-5;i<=5;i++)for(var j=-5;j<=5;j++){ var lx=ox+i*v1[0]+j*v2[0], ly=oy+i*v1[1]+j*v2[1]; if(lx>-0.1&&lx<1.1&&ly>-0.1&&ly<1.1) pts.push({x:lx,y:ly}); }
+    return {pts:pts, r:sp*0.35}; }
+  var grids={ gA:makeGrid(0.30,0,keys.x,keys.y), gB:makeGrid(0.30,0,keys.x+0.15,keys.y+0.087),
+              gC:makeGrid(0.42,0.21,0.50,0.52), gD:makeGrid(0.42,0.21,0.50+0.21,0.52+0.12) };
+  function gridRate(k,r){ var g=grids[k], best=0; for(var i=0;i<g.pts.length;i++){ var t=clamp(1-d(r.x,r.y,g.pts[i].x,g.pts[i].y)/g.r); if(t>best)best=t; } return best; }
   function firing(r,hd){
-    var best=0; for(var i=0;i<lattice.length;i++){ var t=clamp(1-d(r.x,r.y,lattice[i].x,lattice[i].y)/GR); if(t>best)best=t; }
     var bSe=gauss((1-r.y)-DPREF), bNe=gauss(r.y-DPREF), bE=gauss((1-r.x)-DPREF), bW=gauss(r.x-DPREF), bSw=0, bNw=0;
     if(r.x>WX0 && r.x<WX1){ if(r.y<WALLY) bSw=gauss((WALLY-r.y)-DPREF); else bNw=gauss((r.y-WALLY)-DPREF); }
-    return { place:clamp(1-d(r.x,r.y,pc.x,pc.y)/0.15), grid:best, ovc:clamp(1-d(r.x,r.y,ovf.x,ovf.y)/OVR),
+    function pf(k){ return clamp(1-d(r.x,r.y,pcs[k].x,pcs[k].y)/0.15); }
+    return { pA:pf('pA'), pB:pf('pB'), pC:pf('pC'), pD:pf('pD'), gA:gridRate('gA',r), gB:gridRate('gB',r), gC:gridRate('gC',r), gD:gridRate('gD',r), ovc:clamp(1-d(r.x,r.y,ovf.x,ovf.y)/OVR),
       bS:Math.max(bSe,bSw), bN:Math.max(bNe,bNw), bE:bE, bW:bW,
       hde:clamp(1-angDiff(hd,0)/0.8), hdw:clamp(1-angDiff(hd,Math.PI)/0.8), hdn:clamp(1-angDiff(hd,-Math.PI/2)/0.8), hds:clamp(1-angDiff(hd,Math.PI/2)/0.8) };
   }
 
   /* ---------- cells, listed by name only ---------- */
   var cells=[
-    {id:'place', name:'Place cell', group:'Hippocampus', c:col.place, peak:12,
+    {id:'pA', name:'Place cell A', group:'Hippocampus', c:'#B8F0F7', peak:12,
       cap:'<b>Place cell.</b> The dots pile up in one part of the room. That area is its place field: the cell fires when the rat is there and stays nearly silent elsewhere.'},
-    {id:'grid', name:'Grid cell', group:'Medial entorhinal cortex', c:col.grid, peak:12,
+    {id:'pB', name:'Place cell B', group:'Hippocampus', c:'#4FC3E8', peak:12,
+      cap:'<b>Place cell.</b> Same kind of cell, different place field. This one fires in the northwest corner.'},
+    {id:'pC', name:'Place cell C', group:'Hippocampus', c:'#3C8FE6', peak:12,
+      cap:'<b>Place cell.</b> Same kind of cell, different place field. This one fires in the northeast corner.'},
+    {id:'pD', name:'Place cell D', group:'Hippocampus', c:'#5F6FEA', peak:12,
+      cap:'<b>Place cell.</b> Same kind of cell, different place field. This one fires along the west side of the room.'},
+    {id:'gA', name:'Grid cell A', group:'Medial entorhinal cortex', c:'#D6F08E', peak:12,
       cap:'<b>Grid cell.</b> One cell, many fields. They repeat on a triangular grid about 30 cm apart and cover the whole room.'},
+    {id:'gB', name:'Grid cell B', group:'Medial entorhinal cortex', c:'#9AD13C', peak:12,
+      cap:'<b>Grid cell.</b> Same spacing and orientation as grid cell A, but shifted, so its fields fall in the gaps between A\'s fields.'},
+    {id:'gC', name:'Grid cell C', group:'Medial entorhinal cortex', c:'#4FAE3A', peak:12,
+      cap:'<b>Grid cell.</b> A larger grid, with fields about 42 cm apart and a different orientation. Grid cells come in groups (modules) that differ in spacing and orientation.'},
+    {id:'gD', name:'Grid cell D', group:'Medial entorhinal cortex', c:'#35B88A', peak:12,
+      cap:'<b>Grid cell.</b> Same spacing and orientation as grid cell C, but shifted.'},
     {id:'ovc', name:'Object vector cell', group:'Medial entorhinal cortex', c:col.ovc, peak:22,
       cap:'<b>Object vector cell.</b> One field at a fixed distance and direction from the object, here up and to the right of the Duplo tower. Move the object and the field moves with it.'},
     {id:'bS', name:'Boundary cell A', group:'Subiculum', c:'#F6CF86', peak:10,
@@ -135,7 +155,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
     {id:'bW', name:'Boundary cell D', group:'Subiculum', c:'#A8650F', peak:10,
       cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the west.'},
     {id:'hdn', name:'Head-direction cell A', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
-      cap:'<b>Head-direction cell.</b> Dots all over the room, wherever the rat happened to be facing north. It codes direction, not place. Switch to Firing rate to see its tuning.'},
+      cap:'<b>Head-direction cell.</b> Dots all over the room, wherever the rat happened to be facing north. It codes direction, not place.'},
     {id:'hde', name:'Head-direction cell B', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
       cap:'<b>Head-direction cell.</b> It fires at any place in the room when the rat faces east.'},
     {id:'hds', name:'Head-direction cell C', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
@@ -143,14 +163,23 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
     {id:'hdw', name:'Head-direction cell D', group:'Postsubiculum', c:col.hd, peak:35, polar:true,
       cap:'<b>Head-direction cell.</b> It fires at any place in the room when the rat faces west.'}
   ];
+  var multis=[{id:'pAll', after:'pD', name:'A to D together', label:'Place cells A to D together', group:'Hippocampus', multi:['pA','pB','pC','pD'],
+    cap:'<b>Four place cells.</b> Each has its own place field in a different part of the room. With enough place cells, every location in the room is covered by some cell\'s field.'},
+    {id:'gAll', after:'gD', name:'A to D together', label:'Grid cells A to D together', group:'Medial entorhinal cortex', multi:['gA','gB','gC','gD'],
+     cap:'<b>Four grid cells.</b> A and B share one spacing and are shifted against each other. C and D share a larger spacing. Because the grids differ in spacing and offset, the set of cells firing at any one spot differs from spot to spot.'}];
+  var sqRow=null;
   var picker=document.getElementById('picker'), lastGroup='';
-  var typeHead={place:'Place cells', grid:'Grid cells', ovc:'Object vector cells', bS:'Boundary cells', hdn:'Head-direction cells'};
+  var typeHead={pA:'Place cells', gA:'Grid cells', ovc:'Object vector cells', bS:'Boundary cells', hdn:'Head-direction cells'};
   var hRat=document.createElement('h2'); hRat.textContent='The rat'; picker.appendChild(hRat);
   var ratBtn=document.createElement('button'); ratBtn.type='button'; ratBtn.textContent='A rat in a cage'; ratBtn.setAttribute('aria-pressed','true'); ratBtn.onclick=function(){ select(null); }; picker.appendChild(ratBtn);
   cells.forEach(function(c){
     if(typeHead[c.id]){ var h=document.createElement('h2'); h.textContent=typeHead[c.id]; picker.appendChild(h); }
     var b=document.createElement('button'); b.type='button'; b.textContent=c.name; b.setAttribute('aria-pressed','false');
-    b.onclick=function(){ select(c.id); }; picker.appendChild(b); c.btn=b;
+    b.onclick=function(){ select(c.id); }; c.btn=b;
+    if(c.id!=='ovc'){ if(typeHead[c.id]){ sqRow=document.createElement('div'); sqRow.className='squares'; picker.appendChild(sqRow); }
+      b.textContent=c.name.slice(-1); b.setAttribute('aria-label',c.name); b.title=c.name; sqRow.appendChild(b); }
+    else picker.appendChild(b);
+    multis.forEach(function(m){ if(m.after===c.id){ var bm=document.createElement('button'); bm.type='button'; bm.textContent=m.name; bm.setAttribute('aria-label',m.label); bm.setAttribute('aria-pressed','false'); bm.onclick=function(){ select(m.id); }; picker.appendChild(bm); m.btn=bm; } });
   });
 
   /* ---------- recording ---------- */
@@ -186,6 +215,14 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
     return o; }
   var peakTxt='';
   function drawRate(c){
+    if(c.multi){ var so0=smooth(occ), ms=members(c), cs0=ai/NB, top=0;
+      var maps=ms.map(function(k){ var ss0=smooth(k.sp), r0=new Float32Array(NB*NB), m0=0; for(var b=0;b<NB*NB;b++){ r0[b]=so0[b]>0.6?ss0[b]/so0[b]:-1; if(r0[b]>m0)m0=r0[b]; } if(m0>top)top=m0; return {r:r0, den:Math.max(m0,2), k:k}; });
+      rx.fillStyle='#0c0c0b'; rx.fillRect(ap,ap,ai,ai);
+      for(var yy=0;yy<NB;yy++)for(var xx=0;xx<NB;xx++){ var bi=yy*NB+xx; if(maps[0].r[bi]<0)continue; var bt=0, bk=maps[0].k;
+        maps.forEach(function(m){ var t=Math.min(1,m.r[bi]/m.den); if(t>bt){ bt=t; bk=m.k; } });
+        var t2=Math.pow(bt,0.8), n=parseInt(bk.c.slice(1),16), cr=n>>16&255, cg=n>>8&255, cb=n&255;
+        rx.fillStyle='rgb('+Math.round(34+(cr-34)*t2)+','+Math.round(34+(cg-34)*t2)+','+Math.round(38+(cb-38)*t2)+')'; rx.fillRect(ap+xx*cs0,ap+yy*cs0,cs0+0.5,cs0+0.5); }
+      peakTxt='peak '+Math.round(top)+' Hz'; return; }
     if(c.polar){ var cx=A/2, cy=A/2, R=ai*0.40, mx=0, r=[];
       for(var i=0;i<ND;i++){ var o=occD[(i+ND-1)%ND]+occD[i]+occD[(i+1)%ND], s=c.spD[(i+ND-1)%ND]+c.spD[i]+c.spD[(i+1)%ND]; r[i]=o>0.5?s/o:0; if(r[i]>mx)mx=r[i]; }
       rx.strokeStyle='rgba(255,255,255,0.2)'; rx.lineWidth=1; rx.beginPath(); rx.arc(cx,cy,R,0,7); rx.stroke(); rx.beginPath(); rx.arc(cx,cy,R/2,0,7); rx.stroke();
@@ -206,19 +243,20 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
     peakTxt='peak '+Math.round(mxr)+' Hz';
   }
   function fmt(s){ var m=Math.floor(s/60), r=Math.floor(s%60); return m+':'+(r<10?'0':'')+r; }
-  function cur(){ return cells.find(function(c){return c.id===sel;}); }
+  function cur(){ return multis.find(function(m){return m.id===sel;}) || cells.find(function(c){return c.id===sel;}); }
+  function members(c){ return c.multi.map(function(id){ return cells.find(function(k){return k.id===id;}); }); }
   function showAnswer(){ var a=document.getElementById('answer'), c=cur();
     document.getElementById('revealrow').style.display = c?'':'none';
     if(!c){ a.className='hidden'; a.textContent=''; return; }
     if(revealed){ a.className=''; a.innerHTML=c.cap+' <span style="color:var(--text3);">Recorded in the '+c.group.toLowerCase()+'.</span>'; document.getElementById('reveal').textContent='Hide'; }
     else { a.className='hidden'; a.textContent=''; document.getElementById('reveal').textContent='Show what this cell codes'; } }
-  function select(id){ sel=id; revealed=false; ratBtn.setAttribute('aria-pressed',id===null); cells.forEach(function(c){ c.btn.setAttribute('aria-pressed',c.id===id); }); showAnswer(); }
+  function select(id){ sel=id; revealed=false; ratBtn.setAttribute('aria-pressed',id===null); multis.forEach(function(m){ m.btn.setAttribute('aria-pressed',id===m.id); }); cells.forEach(function(c){ c.btn.setAttribute('aria-pressed',c.id===id); }); showAnswer(); }
   function setMode(m){ mode=m; document.getElementById('modeDots').setAttribute('aria-pressed',m==='dots'); document.getElementById('modeRate').setAttribute('aria-pressed',m==='rate'); }
   function draw(){
     var c=cur(); rx.clearRect(0,0,A,A);
     var rateView = c && mode==='rate', polarView = rateView && c.polar;
     if(rateView){ drawRate(c); }
-    else { rx.fillStyle='rgba(255,255,255,0.03)'; rx.fillRect(ap,ap,ai,ai); if(c){ rx.drawImage(pathLayer,0,0,A,A); rx.drawImage(c.layer,0,0,A,A); } }
+    else { rx.fillStyle='rgba(255,255,255,0.03)'; rx.fillRect(ap,ap,ai,ai); if(c){ rx.drawImage(pathLayer,0,0,A,A); (c.multi?members(c):[c]).forEach(function(k){ rx.drawImage(k.layer,0,0,A,A); }); } }
     if(!polarView){
       rx.strokeStyle='#d8d6cf'; rx.lineWidth=4; rx.lineJoin='miter'; rx.strokeRect(ap-2,ap-2,ai+4,ai+4);
       rx.fillStyle='#eceae4'; rx.font='600 15px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'; rx.textAlign='center'; rx.textBaseline='middle';
@@ -238,7 +276,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
       rx.strokeStyle='rgba(255,255,255,0.5)'; rx.lineWidth=1.5; rx.beginPath(); rx.moveTo(RX(0.0),RY(1)+24); rx.lineTo(RX(0.2),RY(1)+24); rx.stroke();
       rx.fillStyle='rgba(255,255,255,0.6)'; rx.font='12px sans-serif'; rx.textAlign='left'; rx.fillText('20 cm',RX(0.2)+6,RY(1)+28);
     }
-    document.getElementById('rectime').textContent='recording '+fmt(Math.min(T,SESSION))+' of 10:00'+(c?' · '+c.n+' spikes'+(mode==='rate'?' · '+peakTxt:''):'');
+    document.getElementById('rectime').textContent='recording '+fmt(Math.min(T,SESSION))+' of 10:00'+(c?' · '+(c.multi?members(c).reduce(function(a,k){return a+k.n;},0):c.n)+' spikes'+(mode==='rate'?' · '+peakTxt:''):'');
   }
   var last=null, acc=0;
   function frame(ts){ if(last==null)last=ts; var dt=Math.min(50,ts-last)/1000; last=ts;
