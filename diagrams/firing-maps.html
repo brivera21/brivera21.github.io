@@ -77,10 +77,12 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   <ul>
     <li>Spikes are simulated from each cell's field with random (Poisson) timing. Nothing here is a recording from an animal.</li>
     <li>One example cell is shown per type. Real populations cover every location, distance, and direction.</li>
+    <li>The object is a tower of Duplo bricks with an 8 × 8 cm base, 40 cm tall, seen from above. This is the object used in recordings of object vector cells (Andersson et al., 2021). Those recordings were made in mice in an 80 cm box (Høydal et al., 2019). The other cell types were first described in rats, and the page shows all of them in one animal in a 1 m room.</li>
     <li>Head direction is taken from the direction of movement. In an animal it is where the head points.</li>
   </ul>
   <h2>References</h2>
   <div class="refs">
+    <p>Andersson, S. O., Moser, E. I., &amp; Moser, M.-B. (2021). Visual stimulus features that elicit activity in object-vector cells. <i>Communications Biology, 4</i>(1), 1219. <a href="https://doi.org/10.1038/s42003-021-02727-5">https://doi.org/10.1038/s42003-021-02727-5</a></p>
     <p>Barry, C., Lever, C., Hayman, R., Hartley, T., Burton, S., O'Keefe, J., Jeffery, K., &amp; Burgess, N. (2006). The boundary vector cell model of place cell firing and spatial memory. <i>Reviews in the Neurosciences, 17</i>(1&ndash;2), 71&ndash;97. <a href="https://doi.org/10.1515/REVNEURO.2006.17.1-2.71">https://doi.org/10.1515/REVNEURO.2006.17.1-2.71</a></p>
     <p>Hafting, T., Fyhn, M., Molden, S., Moser, M.-B., &amp; Moser, E. I. (2005). Microstructure of a spatial map in the entorhinal cortex. <i>Nature, 436</i>, 801&ndash;806. <a href="https://www.nature.com/articles/nature03721">https://www.nature.com/articles/nature03721</a></p>
     <p>Høydal, Ø. A., Skytøen, E. R., Andersson, S. O., Moser, M.-B., &amp; Moser, E. I. (2019). Object-vector coding in the medial entorhinal cortex. <i>Nature, 568</i>, 400&ndash;404. <a href="https://www.nature.com/articles/s41586-019-1077-7">https://www.nature.com/articles/s41586-019-1077-7</a></p>
@@ -101,7 +103,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   function clamp(v){return v<0?0:(v>1?1:v);}
   function angDiff(a,b){return Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));}
   function hex2rgba(h,a){var n=parseInt(h.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')';}
-  var keys={x:0.30,y:0.80}, pc={x:keys.x,y:keys.y};
+  var keys={x:0.30,y:0.80}, pc={x:0.72,y:0.70}, OBJH=0.04;   // keys = the object: a Duplo tower with an 8 x 8 cm base, seen from above (Andersson et al. 2021)
   var ovf={x:keys.x+0.15,y:keys.y-0.12}, OVR=0.08;
   var DPREF=0.15, DSIG=0.06; function gauss(x){return Math.exp(-(x*x)/(2*DSIG*DSIG));}
   var WX0=0.22, WX1=0.70, WALLY=0.40, GR=0.105, lattice=[];
@@ -123,7 +125,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
     {id:'grid', name:'Grid cell', group:'Medial entorhinal cortex', c:col.grid, peak:12,
       cap:'<b>Grid cell.</b> One cell, many fields. They repeat on a triangular grid about 30 cm apart and cover the whole room.'},
     {id:'ovc', name:'Object vector cell', group:'Medial entorhinal cortex', c:col.ovc, peak:22,
-      cap:'<b>Object vector cell.</b> One field at a fixed distance and direction from the key, here up and to the right of it. Move the object and the field moves with it.'},
+      cap:'<b>Object vector cell.</b> One field at a fixed distance and direction from the object, here up and to the right of the Duplo tower. Move the object and the field moves with it.'},
     {id:'bS', name:'Boundary cell A', group:'Subiculum', c:'#F6CF86', peak:10,
       cap:'<b>Boundary vector cell.</b> It fires when a wall lies about 15 cm to the south. The inner wall counts too, so there is a second band of dots just above it.'},
     {id:'bN', name:'Boundary cell B', group:'Subiculum', c:'#E8A83F', peak:10,
@@ -153,7 +155,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
 
   /* ---------- recording ---------- */
   var rc=document.getElementById('rec'), rx=rc.getContext('2d'); rx.scale(2,2);
-  var A=520, ap=20, ai=A-2*ap; function RX(x){return ap+x*ai;} function RY(y){return ap+y*ai;}
+  var A=520, ap=40, ai=A-2*ap; function RX(x){return ap+x*ai;} function RY(y){return ap+y*ai;}
   var NB=24, ND=36, DT=0.02, SESSION=600, BG=0.3;
   var pathLayer=document.createElement('canvas'); pathLayer.width=pathLayer.height=1040; var px=pathLayer.getContext('2d'); px.scale(2,2);
   cells.forEach(function(c){ c.layer=document.createElement('canvas'); c.layer.width=c.layer.height=1040; c.lx=c.layer.getContext('2d'); c.lx.scale(2,2); });
@@ -164,6 +166,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   function blocked(x0,y0,x1,y1){ if(x1<0.03||x1>0.97||y1<0.03||y1>0.97) return true; var m=0.03;
     if(x1>WX0-m && x1<WX1+m && Math.abs(y1-WALLY)<m) return true;
     if((y0-WALLY)*(y1-WALLY)<0){ var xc=x0+(x1-x0)*(WALLY-y0)/(y1-y0); if(xc>WX0-m && xc<WX1+m) return true; }
+    if(Math.abs(x1-keys.x)<OBJH+m && Math.abs(y1-keys.y)<OBJH+m) return true;
     return false; }
   function step(){
     th+=gaussR()*0.22; var v=0.25*DT, nx=pos.x+Math.cos(th)*v, ny=pos.y+Math.sin(th)*v, tries=0;
@@ -205,7 +208,7 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
   function fmt(s){ var m=Math.floor(s/60), r=Math.floor(s%60); return m+':'+(r<10?'0':'')+r; }
   function cur(){ return cells.find(function(c){return c.id===sel;}); }
   function showAnswer(){ var a=document.getElementById('answer'), c=cur();
-    document.getElementById('revealrow').style.display = c?'':'none'; document.getElementById('modeseg').style.visibility = c?'visible':'hidden';
+    document.getElementById('revealrow').style.display = c?'':'none';
     if(!c){ a.className='hidden'; a.textContent=''; return; }
     if(revealed){ a.className=''; a.innerHTML=c.cap+' <span style="color:var(--text3);">Recorded in the '+c.group.toLowerCase()+'.</span>'; document.getElementById('reveal').textContent='Hide'; }
     else { a.className='hidden'; a.textContent=''; document.getElementById('reveal').textContent='Show what this cell codes'; } }
@@ -217,15 +220,23 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
     if(rateView){ drawRate(c); }
     else { rx.fillStyle='rgba(255,255,255,0.03)'; rx.fillRect(ap,ap,ai,ai); rx.drawImage(pathLayer,0,0,A,A); if(c) rx.drawImage(c.layer,0,0,A,A); }
     if(!polarView){
-      rx.strokeStyle='rgba(255,255,255,0.35)'; rx.lineWidth=1; rx.strokeRect(ap,ap,ai,ai);
-      rx.fillStyle=cueC; rx.fillRect(RX(0.40),ap-5,RX(0.60)-RX(0.40),10);
+      rx.strokeStyle='#d8d6cf'; rx.lineWidth=4; rx.lineJoin='miter'; rx.strokeRect(ap-2,ap-2,ai+4,ai+4);
+      rx.fillStyle='#eceae4'; rx.font='600 15px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'; rx.textAlign='center'; rx.textBaseline='middle';
+      rx.fillText('NORTH WALL',A/2,ap-24); rx.fillText('SOUTH WALL',A/2,A-ap+24);
+      rx.save(); rx.translate(ap-24,A/2); rx.rotate(-Math.PI/2); rx.fillText('WEST WALL',0,0); rx.restore();
+      rx.save(); rx.translate(A-ap+24,A/2); rx.rotate(Math.PI/2); rx.fillText('EAST WALL',0,0); rx.restore();
+      rx.textBaseline='alphabetic'; rx.textAlign='left';
+      rx.fillStyle=cueC; rx.fillRect(RX(0.40),ap+1,RX(0.60)-RX(0.40),7);
       rx.strokeStyle=wallC; rx.lineWidth=7; rx.lineCap='round'; rx.beginPath(); rx.moveTo(RX(WX0),RY(WALLY)); rx.lineTo(RX(WX1),RY(WALLY)); rx.stroke();
-      rx.save(); rx.translate(RX(keys.x),RY(keys.y)); rx.rotate(-0.55); rx.scale(1.4,1.4); rx.strokeStyle='#d8d6cf'; rx.lineWidth=2.2; rx.lineCap='round';
-      rx.beginPath(); rx.arc(-7,0,4,0,7); rx.stroke(); rx.beginPath(); rx.moveTo(-3,0); rx.lineTo(10,0); rx.moveTo(6,0); rx.lineTo(6,4); rx.moveTo(10,0); rx.lineTo(10,3); rx.stroke(); rx.restore();
+      (function(){ var h=OBJH*ai, ox=RX(keys.x)-h, oy=RY(keys.y)-h, st=h/2;
+        rx.fillStyle='#e9e7e0'; rx.fillRect(ox,oy,2*h,h); rx.fillStyle='#3fb6a8'; rx.fillRect(ox,oy+h,2*h,h);
+        rx.strokeStyle='rgba(0,0,0,0.45)'; rx.lineWidth=1; rx.strokeRect(ox,oy,2*h,2*h); rx.beginPath(); rx.moveTo(ox,oy+h); rx.lineTo(ox+2*h,oy+h); rx.stroke();
+        for(var i=0;i<4;i++)for(var j=0;j<4;j++){ rx.beginPath(); rx.arc(ox+st*(i+0.5),oy+st*(j+0.5),st*0.3,0,7); rx.fillStyle='rgba(0,0,0,0.16)'; rx.fill(); rx.strokeStyle='rgba(0,0,0,0.3)'; rx.stroke(); }
+        rx.fillStyle='rgba(255,255,255,0.6)'; rx.font='12px sans-serif'; rx.textAlign='center'; rx.fillText('Duplo tower',RX(keys.x),RY(keys.y)+h+15); rx.textAlign='left'; })();
       if(!done && !rateView){ rx.save(); rx.translate(RX(pos.x),RY(pos.y)); rx.rotate(th); rx.scale(1.4,1.4); rx.fillStyle=ratC; rx.strokeStyle=ratC; rx.lineWidth=1.4;
         rx.beginPath(); rx.moveTo(-8,0); rx.quadraticCurveTo(-15,-4,-19,1); rx.stroke(); rx.beginPath(); rx.ellipse(0,0,8.5,5.4,0,0,7); rx.fill(); rx.beginPath(); rx.arc(8,0,4.1,0,7); rx.fill(); rx.restore(); }
-      rx.strokeStyle='rgba(255,255,255,0.5)'; rx.lineWidth=1.5; rx.beginPath(); rx.moveTo(RX(0.04),RY(1)+10); rx.lineTo(RX(0.24),RY(1)+10); rx.stroke();
-      rx.fillStyle='rgba(255,255,255,0.6)'; rx.font='12px sans-serif'; rx.textAlign='left'; rx.fillText('20 cm',RX(0.26),RY(1)+14);
+      rx.strokeStyle='rgba(255,255,255,0.5)'; rx.lineWidth=1.5; rx.beginPath(); rx.moveTo(RX(0.0),RY(1)+24); rx.lineTo(RX(0.2),RY(1)+24); rx.stroke();
+      rx.fillStyle='rgba(255,255,255,0.6)'; rx.font='12px sans-serif'; rx.textAlign='left'; rx.fillText('20 cm',RX(0.2)+6,RY(1)+28);
     }
     document.getElementById('rectime').textContent='recording '+fmt(Math.min(T,SESSION))+' of 10:00'+(c?' · '+c.n+' spikes'+(mode==='rate'?' · '+peakTxt:''):'');
   }
