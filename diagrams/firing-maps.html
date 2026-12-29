@@ -266,13 +266,12 @@ footer{ margin-top:1.6rem; font-size:12px; color:var(--text3); }
     if(rateView){ drawRate(c); }
     else { rx.fillStyle='rgba(255,255,255,0.03)'; rx.fillRect(ap,ap,ai,ai); if(c){ rx.drawImage(pathLayer,0,0,A,A); (c.multi?members(c):[c]).forEach(function(k){ rx.drawImage(k.layer,0,0,A,A); }); } }
     if(!polarView){
-      rx.strokeStyle='#d8d6cf'; rx.lineWidth=4; rx.lineJoin='miter'; rx.strokeRect(ap-2,ap-2,ai+4,ai+4);
+      rx.strokeStyle=wallC; rx.lineWidth=7; rx.lineJoin='round'; rx.strokeRect(ap-3.5,ap-3.5,ai+7,ai+7);
       rx.fillStyle='#eceae4'; rx.font='600 15px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'; rx.textAlign='center'; rx.textBaseline='middle';
       rx.fillText('NORTH WALL',A/2,ap-24); rx.fillText('SOUTH WALL',A/2,A-ap+24);
       rx.save(); rx.translate(ap-24,A/2); rx.rotate(-Math.PI/2); rx.fillText('WEST WALL',0,0); rx.restore();
       rx.save(); rx.translate(A-ap+24,A/2); rx.rotate(Math.PI/2); rx.fillText('EAST WALL',0,0); rx.restore();
       rx.textBaseline='alphabetic'; rx.textAlign='left';
-      rx.fillStyle=cueC; rx.fillRect(RX(0.40),ap+1,RX(0.60)-RX(0.40),7);
       rx.strokeStyle=wallC; rx.lineWidth=7; rx.lineCap='round'; rx.beginPath(); rx.moveTo(RX(WX0),RY(WALLY)); rx.lineTo(RX(WX1),RY(WALLY)); rx.stroke();
       if(Scur.tower) (function(){ var h=OBJH*ai, ox=RX(keys.x)-h, oy=RY(keys.y)-h, st=h/2;
         rx.fillStyle='#e9e7e0'; rx.fillRect(ox,oy,2*h,h); rx.fillStyle='#3fb6a8'; rx.fillRect(ox,oy+h,2*h,h);
